@@ -47,6 +47,7 @@ yarn-error.log*
 .vercel
 
 tmp
+data.js
 
 # typescript
 *.tsbuildinfo
