@@ -1,14 +1,16 @@
-"use client";
+﻿"use client";
 import { useState, useRef, useCallback, useEffect } from "react";
 import Toolbar from "./Toolbar";
 import Image from "next/image";
 import { useToast } from "../../../hooks/use-toast";
 import { PDFDocument } from "pdf-lib";
+// import data from "./data";
 
 function PDFEditorComplex() {
   const [pdf, setPdf] = useState(null);
-  const [content, setContent] = useState();
+  const [content, setContent] = useState("");
   const [dragActive, setDragActive] = useState(false);
+  // const [pdfDimensions, setPdfDimensions] = useState({ width: 700, height: 1000 });
   const [pdfDimensions, setPdfDimensions] = useState({ width: null, height: null });
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -47,6 +49,8 @@ function PDFEditorComplex() {
         "flex items-center justify-between gap-3 w-full max-w-[640px] bg-gradient-to-r from-slate-900/60 to-slate-800/40 border border-red-500/10 p-3 md:p-4 rounded-2xl shadow-lg backdrop-blur-md",
     });
   }, [toast]);
+
+
 
   // Enhanced file validation
   const validatePDFFile = useCallback((file) => {

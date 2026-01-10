@@ -44,7 +44,49 @@ export async function POST(req: Request) {
     console.log("Puppeteer launched successfully");
 
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle0" });
+    
+    // Create complete HTML document with proper styling
+    const fullHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <style>
+            * {
+              box-sizing: border-box;
+              margin: 0;
+              padding: 0;
+            }
+            body {
+              font-family: Arial, Helvetica, sans-serif;
+              font-size: 16px;
+              line-height: 1.6;
+              color: #000;
+              background: #fff;
+              padding: 20px;
+            }
+            /* Preserve text styling */
+            b, strong { font-weight: bold; }
+            i, em { font-style: italic; }
+            u { text-decoration: underline; }
+            s, strike, del { text-decoration: line-through; }
+            /* Preserve alignment */
+            [style*="text-align: left"] { text-align: left; }
+            [style*="text-align: center"] { text-align: center; }
+            [style*="text-align: right"] { text-align: right; }
+            [style*="text-align: justify"] { text-align: justify; }
+            /* Preserve colors */
+            [style*="color:"] { /* Keep inline colors */ }
+            [style*="background-color:"] { /* Keep inline background colors */ }
+          </style>
+        </head>
+        <body>
+          ${html}
+        </body>
+      </html>
+    `;
+    
+    await page.setContent(fullHtml, { waitUntil: "networkidle0" });
     console.log("HTML content set in Puppeteer");
 
     await page.pdf({
@@ -53,6 +95,7 @@ export async function POST(req: Request) {
       height: pageHeight,
       scale: 1,
       printBackground: true,
+      preferCSSPageSize: false,
     });
 
     console.log("PDF generation complete");
