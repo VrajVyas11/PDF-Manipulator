@@ -99,6 +99,10 @@ Planned improvements for future releases:
 - **Encrypted PDFs**: Add support for opening and editing password-protected PDFs.
 - **Light Mode**: Enhanced UI experience with Light mode support.
 ---
+## Author
+
+Built by [Vraj Vyas](https://vrajvyasportfolio.vercel.app), full stack software developer. See more projects on the [portfolio](https://vrajvyasportfolio.vercel.app) or connect on [LinkedIn](https://www.linkedin.com/in/vraj-vyas-983249297).
+
 ## License
 This project is for learning purposes only and is released under the MIT License. See the [`LICENSE`](./Licence) file for details.
 ---
