@@ -20,7 +20,7 @@ const PDFAnnotator = dynamic(loadAnnotator, {
 });
 
 /** The editor's button is there at once. The editor itself loads at the first sign of use, or when there is unfinished work to offer. */
-function EditorStart() {
+function EditorStart({ sign }) {
   const [Studio, setStudio] = useState(null);
   const [file, setFile] = useState(null);
   const [failed, setFailed] = useState(null);
@@ -37,14 +37,14 @@ function EditorStart() {
   }, [load]);
 
   if (failed) throw failed;
-  if (Studio && (file || !asked)) return <Studio file={file} onTaken={taken} />;
+  if (Studio && (file || !asked)) return <Studio file={file} onTaken={taken} sign={sign} />;
   return (
     <div className="contents" onClickCapture={() => setAsked(true)}>
       <DropZone
         compact
         accept="application/pdf,.pdf"
         title="Choose a PDF"
-        hint="Scanned text cannot be retyped."
+        hint={sign ? undefined : "Scanned text cannot be retyped."}
         fileName={file && `Opening ${file.name}`}
         busy={!!file}
         onFiles={([next]) => {
@@ -62,14 +62,15 @@ const MODES = {
 };
 
 const OPTIONS = Object.entries(MODES).map(([value, { label, icon }]) => ({ value, label, icon }));
-function PDFEditor() {
-  const [mode, setMode] = useState('editor');
+/** `job` turns it into a page for one job: { mode, title, text, sign }. `sign` opens the signature window with the file. */
+function PDFEditor({ job }) {
+  const [mode, setMode] = useState(job?.mode ?? 'editor');
   const [source, setSource] = useState(null); // The PDF in the annotator: { file, url }
   useEffect(() => {
     if (mode === 'annotator') loadAnnotator().catch(() => {});
   }, [mode]);
   useEffect(() => () => source && URL.revokeObjectURL(source.url), [source]);
-  const { label, description } = MODES[mode];
+  const { label, description } = job ? { label: job.title, description: job.text } : MODES[mode];
   const openFile = (file) => setSource({ file, url: URL.createObjectURL(file) });
 
   const changeMode = (next) => {
@@ -96,7 +97,7 @@ function PDFEditor() {
             action={
               <>
                 <OpenAnother onFile={openFile} />
-                {modes}
+                {!job && modes}
               </>
             }
           >
@@ -107,12 +108,12 @@ function PDFEditor() {
       ) : (
         <StartScreen
           art="edit"
-          prefix="Edit PDF"
+          prefix={job ? undefined : 'Edit PDF'}
           title={label}
           text={description}
-          action={<Segmented label="Tool" value={mode} options={OPTIONS} onChange={changeMode} />}
+          action={!job && <Segmented label="Tool" value={mode} options={OPTIONS} onChange={changeMode} />}
         >
-          {mode === 'editor' ? <EditorStart /> : <FileUpload onFile={openFile} />}
+          {mode === 'editor' ? <EditorStart sign={job?.sign} /> : <FileUpload onFile={openFile} />}
         </StartScreen>
       )}
     </div>

@@ -3,6 +3,7 @@ import React from "react";
 import localFont from "next/font/local";
 import dynamic from "next/dynamic";
 import type { Metadata } from "next";
+import Tracking from "@/components/Tracking";
 import { HOME } from "@/lib/seo/guides";
 import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
 
@@ -86,6 +87,7 @@ export default function RootLayout({
         </main>
 
         <Toaster />
+        <Tracking />
       </body>
     </html>
   );

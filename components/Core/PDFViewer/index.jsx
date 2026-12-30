@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/track";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -209,6 +210,7 @@ function Reader({ doc, file }) {
     link.href = file;
     link.download = "document.pdf";
     link.click();
+    track("file_saved");
   };
 
   const toggleFind = () => {

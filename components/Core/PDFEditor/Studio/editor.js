@@ -1,3 +1,4 @@
+import { track } from '@/lib/track';
 import { isLoadError } from '@/lib/loadError';
 import { faceName } from '@/lib/pdf-engine/layout';
 import { IDENTITY, meanScale, mul, unionBox } from '@/lib/pdf-engine/matrix';
@@ -844,6 +845,7 @@ export class Editor extends Store {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       this.set({ saved: pages });
+      track('file_saved');
       this.notify({ title: 'Your PDF is ready', description: `${a.download} was sent to your downloads.` });
     } catch (error) {
       this.notify({ title: 'The PDF could not be created', description: `${isLoadError(error) ? describePdfError(error) : error.message} Your edits are still here.`, variant: 'destructive' });

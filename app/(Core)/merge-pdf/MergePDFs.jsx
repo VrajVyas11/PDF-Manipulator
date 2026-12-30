@@ -5,7 +5,7 @@ import { Button, DropZone, IconButton, pageClass, StartScreen, Segmented, useNot
 import SortableGrid, { reorder } from "@/components/Core/Kit/SortableGrid";
 import PageCard from "@/components/Core/Kit/PageCard";
 import { ActionBar, Opened, PageDesk, PreviewPanel, dropAnywhere, pageGrid, usePageList, useResult } from "@/components/Core/PageTools";
-import { buildPdf, count, saveFile, turnThumb } from "@/lib/pageFiles";
+import { baseName, buildPdf, count, saveFile, turnThumb } from "@/lib/pageFiles";
 
 const VIEWS = [
   { value: "pages", label: "Pages" },
@@ -78,7 +78,8 @@ const Tile = memo(function Tile({ page, thumb, badge, title, note, marked, dragg
   );
 });
 
-export default function MergePdfs() {
+/** `job` turns it into a page for one job on the pages of a PDF: { title, text, art, ending, turnAll }. */
+export default function MergePdfs({ job }) {
   const notify = useNotify();
   const { pages, setPages, thumbs, reading, addFiles, clear } = usePageList();
   const [view, setView] = useState("pages");
@@ -95,6 +96,7 @@ export default function MergePdfs() {
     const turn = (match) => setPages((all) => all.map((page) => (match(page) ? { ...page, rotation: ((page.rotation ?? 0) + 90) % 360 } : page)));
     const remove = (match) => setPages((all) => all.filter((page) => !match(page)));
     return {
+      turnAll: () => turn(() => true),
       turnPage: ({ id }) => turn((page) => page.id === id),
       removePage: ({ id }) => remove((page) => page.id === id),
       turnFile: ({ source }) => turn((page) => page.source === source),
@@ -113,24 +115,25 @@ export default function MergePdfs() {
   const download = async () => {
     setSaving(true);
     try {
-      await saveFile(await getPdf(), "merged.pdf");
+      await saveFile(await getPdf(), job ? `${baseName(sources[0].name)}-${job.ending}.pdf` : "merged.pdf");
     } catch (error) {
       console.error("Merge failed:", error);
-      notify.error("The files could not be merged.", { note: "One of them may be damaged. Remove the file you added last and try again.", cause: error });
+      notify.error(job ? "The PDF could not be saved." : "The files could not be merged.", { note: job ? "The file may be damaged. Open it again and try once more." : "One of them may be damaged. Remove the file you added last and try again.", cause: error });
     } finally {
       setSaving(false);
     }
   };
 
   const has = pages.length > 0;
+  const { art = "merge", title = "Merge PDF" } = job ?? {};
   const dropZone = (
     <DropZone
       multiple
       compact
       busy={reading}
       accept="application/pdf,.pdf"
-      title={reading ? "Reading your files" : has ? "Add more PDFs" : "Choose PDFs"}
-      hint={has ? undefined : "Choose as many as you like."}
+      title={reading ? "Reading your files" : has ? "Add more PDFs" : job ? "Choose a PDF" : "Choose PDFs"}
+      hint={has || job ? undefined : "Choose as many as you like."}
       onFiles={addFiles}
     />
   );
@@ -138,15 +141,15 @@ export default function MergePdfs() {
   return (
     <div className={pageClass(has)} {...dropAnywhere(addFiles)}>
       {!has && (
-        <StartScreen art="merge" title="Merge PDF" text="Join several PDFs into one, in the order you want.">
+        <StartScreen art={art} title={title} text={job?.text ?? "Join several PDFs into one, in the order you want."}>
           {dropZone}
         </StartScreen>
       )}
       {has && (
         <Workspace>
           <PageDesk
-            art="merge"
-            title="Merge PDF"
+            art={art}
+            title={title}
             info={<Opened sources={sources} total={pages.length} />}
             add={dropZone}
             tools={
@@ -156,7 +159,12 @@ export default function MergePdfs() {
                     Sort by file
                   </Button>
                 )}
-                {pages.length > 1 && (
+                {job?.turnAll && (
+                  <Button tone="quiet" icon={RotateCw} onClick={actions.turnAll}>
+                    Turn all
+                  </Button>
+                )}
+                {pages.length > 1 && !job?.turnAll && (
                   <Button tone="quiet" icon={ArrowDownUp} onClick={() => setPages((all) => (byFile ? [...sourcesOf(all)].reverse().flatMap((source) => all.filter((page) => page.source === source)) : [...all].reverse()))}>
                     Reverse order
                   </Button>
@@ -193,7 +201,7 @@ export default function MergePdfs() {
                     ))}
                   </ul>
                 )}
-                <ActionBar inRail title={`One PDF with ${count(pages.length, "page")}`} note={several ? undefined : "Add another PDF to join them"}>
+                <ActionBar inRail title={`One PDF with ${count(pages.length, "page")}`} note={several || job ? undefined : "Add another PDF to join them"}>
                   <Button size="lg" tone="quiet" icon={Eye} onClick={() => setPreviewing((on) => !on)}>
                     Preview
                   </Button>

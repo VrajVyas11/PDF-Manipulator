@@ -25,6 +25,7 @@ import {
 import { useHistoryCapability } from
     '@embedpdf/plugin-history/react';
 import { useCaptureCapability } from '@embedpdf/plugin-capture/react'
+import { track } from '@/lib/track'
 import { useRedactionCapability } from '@embedpdf/plugin-redaction/react'
 import { useExportCapability } from '@embedpdf/plugin-export/react'
 import {
@@ -211,7 +212,10 @@ const MainToolbar = ({
 
     // The file has a mark once it is saved.
     const whenSaved = useCallback((run) => (annotationApi ? annotationApi.commit().wait(run, run) : run()), [annotationApi]);
-    const download = useCallback(() => whenSaved(() => exportApi?.download()), [whenSaved, exportApi]);
+    const download = useCallback(() => whenSaved(() => {
+        exportApi?.download();
+        track('file_saved');
+    }), [whenSaved, exportApi]);
 
     // The Download button above the annotator is outside of the PDF's context.
     useEffect(() => {

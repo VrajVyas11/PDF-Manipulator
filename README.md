@@ -178,7 +178,7 @@ Put marks and comments on top of a PDF, or take private text out of it. It is on
 
 # What all tools share
 
-- **Private:** your browser opens the file and writes the new one. The file is not sent to a server.
+- **Private:** your browser opens the file and writes the new one. The file is not sent to a server. The site counts visits, and the [Privacy page](https://pdfmanipulator.vercel.app/privacy) says how.
 - **Free:** no account, no payment and no watermark.
 - **Nothing is overwritten:** every tool saves a new file.
 - **Drag and drop:** drop a file anywhere on the start screen.
@@ -256,16 +256,17 @@ docker compose up --build
 
 ## Settings
 
-The app runs without any settings. Two environment variables help when you put it online. They are read during the build, so with Docker put them in a `.env` file before you build.
+The app runs without any settings. Three environment variables help when you put it online. They are read during the build, so with Docker put them in a `.env` file before you build.
 
 | Variable | What it is for |
 | --- | --- |
 | `SITE_URL` | The address of your copy. Search engines, the sitemap and shared links use it. The default is `https://pdfmanipulator.vercel.app`. |
 | `GOOGLE_SITE_VERIFICATION` | The code from Google Search Console that proves the site is yours. |
+| `GOOGLE_ANALYTICS_ID` | The measurement ID of Google Analytics, such as `G-ABC123`. Without it nothing of Google is loaded. |
 
 ## Put it on Vercel
 
-Import the repository on [Vercel](https://vercel.com/new) and press **Deploy**. Vercel recognises Next.js by itself. Set `SITE_URL` to your own address.
+Import the repository on [Vercel](https://vercel.com/new) and press **Deploy**. Vercel recognises Next.js by itself. Set `SITE_URL` to your own address. Switch on Web Analytics and Speed Insights in the project to see visits and loading times.
 
 # Contributing
 

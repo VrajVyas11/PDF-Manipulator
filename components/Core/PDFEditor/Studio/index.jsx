@@ -50,8 +50,8 @@ function PasswordPrompt({ name, wrong, busy, onSubmit, onClose }) {
   );
 }
 
-/** `file` is a PDF chosen before this code was loaded. `onTaken` is called when it is being opened. */
-export default function PDFStudio({ file, onTaken }) {
+/** `file` is a PDF chosen before this code was loaded. `onTaken` is called when it is being opened. `sign` starts with the signature window. */
+export default function PDFStudio({ file, onTaken, sign }) {
   const toast = useNotify();
   const notify = useCallback(({ title, description, variant }) => toast[variant === 'destructive' ? 'error' : 'info'](title, { note: description }), [toast]);
   const engine = useRef(null);
@@ -248,7 +248,7 @@ export default function PDFStudio({ file, onTaken }) {
       {editor &&
         createPortal(
           <EditorContext.Provider value={editor}>
-            <Workspace onClose={close} onReplaceFile={replaceFile} />
+            <Workspace onClose={close} onReplaceFile={replaceFile} sign={sign} />
           </EditorContext.Provider>,
           document.body,
         )}

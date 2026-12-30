@@ -119,7 +119,7 @@ function ToolButton({ tool: { icon: Icon, label, key }, active, onClick, bare, c
   );
 }
 
-export default function Workspace({ onClose, onReplaceFile }) {
+export default function Workspace({ onClose, onReplaceFile, sign = false }) {
   const editor = useEditor();
   const scroller = useRef(null);
   const shell = useRef(null);
@@ -135,7 +135,7 @@ export default function Workspace({ onClose, onReplaceFile }) {
   const [view, setView] = useState({ width: 0, height: 0, top: 0 });
   const [panel, setPanel] = useState(() => window.innerWidth >= 1280);
   const [finding, setFinding] = useState(false);
-  const [signing, setSigning] = useState(false);
+  const [signing, setSigning] = useState(sign);
   const [leaving, setLeaving] = useState(false);
   const { pages, sizes, zoom, tool, name, busy, canUndo, canRedo, current, editing, changed } = useEditorState((s) => ({
     pages: s.pages,
