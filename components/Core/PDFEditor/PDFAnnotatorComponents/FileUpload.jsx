@@ -1,36 +1,45 @@
-import React from 'react';
-import Image from 'next/image';
+import { useRef } from 'react';
+import { FolderOpen } from 'lucide-react';
+import { Button, DropZone, useNotify } from '@/components/Core/Kit';
+import { isPdfFile } from '@/lib/pdfFile';
 
-const FileUpload = ({ pdfFile, dragActive, handleDrag, handleDrop, handleDragLeave, handleFileChange }) => {
+const ACCEPT = '.pdf,application/pdf';
+
+/** Hands the first of the chosen files to `onFile`, or says what is wrong with it. */
+export const useTakePdf = (onFile) => {
+  const notify = useNotify();
+  return ([next]) => {
+    if (!next) return;
+    if (!isPdfFile(next)) notify.error(`“${next.name}” is not a PDF file.`);
+    else if (!next.size) notify.error(`“${next.name}” is empty.`);
+    else onFile(next);
+  };
+};
+
+/** The way to another file while one is open. */
+export const OpenAnother = ({ onFile }) => {
+  const input = useRef(null);
+  const take = useTakePdf(onFile);
   return (
-    <div
-      className={`flex-center ${dragActive ? "scale-105" : ""} min-w-72 md:min-w-full flex h-48 cursor-pointer flex-col gap-5 rounded-[16px] border border-dashed bg-[#7986AC] bg-opacity-20 border-p1 border-opacity-40 justify-center items-center text-white text-center w-full backdrop-blur-lg brightness-125 overflow-hidden shadow-[inset_0_0_10px_rgba(0,0,0,1)]`}
-      onDragOver={handleDrag}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      onClick={() => document.getElementById('fileInput')?.click()}
-    >
-      <div className="rounded-[16px] bg-s0/40 p-5 shadow-sm shadow-purple-200/50">
-        <input
-          id="fileInput"
-          type="file"
-          accept=".pdf"
-          className="hidden"
-          onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-        />
-        <Image
-          src="/images/ButtonUtils/add.svg"
-          alt="Add Image"
-          width={24}
-          height={24}
-          className='brightness-125 '
-        />
-      </div>
-      <p className=" font-normal text-[16px] leading-[140%] brightness-75 text-p5">
-        {pdfFile ? pdfFile.name : 'Click here to upload PDF'}
-      </p>
-    </div>
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        aria-label="Open another PDF"
+        className="hidden"
+        onChange={(e) => {
+          take([...e.target.files]);
+          e.target.value = '';
+        }}
+      />
+      <Button tone="quiet" icon={FolderOpen} title="Marks you have not downloaded are lost." onClick={() => input.current.click()}>
+        Open another PDF
+      </Button>
+    </>
   );
 };
+
+const FileUpload = ({ onFile }) => <DropZone compact accept={ACCEPT} onFiles={useTakePdf(onFile)} title="Choose a PDF" />;
 
 export default FileUpload;

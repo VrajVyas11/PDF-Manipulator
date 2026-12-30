@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import useDropdown from '../../hooks/useDropdown';
 
 const FontSizeInputSelect = ({ value, onChange, options = [8, 9, 10, 11, 12, 16, 18, 24, 36, 48, 72] }) => {
@@ -12,42 +13,39 @@ const FontSizeInputSelect = ({ value, onChange, options = [8, 9, 10, 11, 12, 16,
 		<div ref={rootRef} className="relative w-full">
 			<input
 				type="number"
+				aria-label="Text size"
 				min="1"
-				className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-3 py-3 pr-8 text-xs text-slate-200 backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400/40"
+				className="w-full rounded-xl border border-[#7a92ec]/30 bg-[#04060f] min-h-11 px-3 pr-8 text-base md:text-sm text-p5 focus:outline-none focus:border-p1/70"
 				value={value}
 				onInput={handleInput}
 				onClick={() => setOpen(true)}
 			/>
 			<button
 				type="button"
-				className="absolute inset-y-0 right-0 flex items-center pr-2 text-slate-400"
+				className="absolute inset-y-0 right-0 flex items-center pr-2 text-p5/70"
 				onClick={() => setOpen(!open)}
 				tabIndex={-1}
+				aria-label="Text sizes"
 			>
-				<svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-					<path
-						fillRule="evenodd"
-						d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
-						clipRule="evenodd"
-					/>
-				</svg>
+				<ChevronDown size={16} aria-hidden />
 			</button>
 
 			{open && (
-				<div className="absolute z-10 mt-2 max-h-40 w-full overflow-y-auto rounded-xl border bg-slate-800/50 shadow-2xl border-slate-700/30 backdrop-blur-2xl">
+				<div className="absolute z-10 mt-2 max-h-48 w-full overflow-y-auto overscroll-contain rounded-xl bg-[#090e24] shadow-[inset_0_0_0_1px_rgba(122,146,236,0.3)] p-1.5">
 					{options.map((sz) => {
 						const isSelected = sz === value;
 						return (
 							<button
+								type="button"
 								ref={isSelected ? selectedItemRef : null}
 								key={sz}
-								className={`block text-xs w-full px-3 py-3 text-left  hover:bg-slate-700/30 text-slate-200 ${isSelected ? 'bg-blue-900/30' : ''}`}
+								className={`block min-h-10 w-full rounded-[9px] px-3 text-left text-sm hover:bg-[#121b45] text-p5 ${isSelected ? 'g4' : ''}`}
 								onClick={() => {
 									onChange(sz);
 									setOpen(false);
 								}}
 							>
-								{sz}px
+								{sz}
 							</button>
 						);
 					})}
@@ -56,6 +54,5 @@ const FontSizeInputSelect = ({ value, onChange, options = [8, 9, 10, 11, 12, 16,
 		</div>
 	);
 };
-
 
 export default FontSizeInputSelect

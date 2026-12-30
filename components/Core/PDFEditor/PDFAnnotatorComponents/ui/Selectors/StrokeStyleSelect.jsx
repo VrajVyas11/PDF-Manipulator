@@ -1,4 +1,3 @@
-import React from 'react'
 import GenericSelect from './GenericSelect';
 import { PdfAnnotationBorderStyle } from '@embedpdf/models';
 const STROKES = [
@@ -19,7 +18,7 @@ const renderStrokeSvg = (dash) => (
 			y2="4"
 			style={{
 				strokeDasharray: dash?.join(' '),
-				stroke: '#0ea5e9',
+				stroke: 'currentColor',
 				strokeWidth: '2',
 			}}
 		/>
@@ -27,6 +26,7 @@ const renderStrokeSvg = (dash) => (
 );
 const StrokeStyleSelect = ({ value, onChange }) => (
 	<GenericSelect
+		label="Line style"
 		value={value}
 		onChange={onChange}
 		options={STROKES}

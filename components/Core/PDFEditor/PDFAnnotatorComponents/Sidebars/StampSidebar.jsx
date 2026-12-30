@@ -1,7 +1,5 @@
+const StampSidebar = () => (
+	<p className="text-sm leading-relaxed text-p5/70">Drag the image to move it, or a corner to change its size.</p>
+);
 
-// StampSidebar Component (converted to React)
-const StampSidebar = () => {
-	return <div className="text-sm text-slate-400/60 p-5 backdrop-blur-xl rounded-xl border border-slate-700/30">Imprints defy ether customization.</div>;
-};
-
-export default StampSidebar
+export default StampSidebar;

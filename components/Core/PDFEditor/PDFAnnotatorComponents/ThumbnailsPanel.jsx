@@ -1,50 +1,42 @@
+import React from 'react';
 import { useScroll } from '@embedpdf/plugin-scroll/react';
-import {
-	ThumbnailsPane,
-	ThumbImg,
-} from '@embedpdf/plugin-thumbnail/react';
-import React from 'react'
+import { ThumbnailsPane, ThumbImg } from '@embedpdf/plugin-thumbnail/react';
+import { cn } from '@/lib/utils';
 
-const ThumbnailsPanel = React.memo(() => {
+const ThumbnailsPanel = React.memo(({ onPick }) => {
     const { state, provides } = useScroll();
     return (
-        <ThumbnailsPane
-            style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgb(24, 78, 132,0.8) rgba(0, 0, 0, 0.1)' }}
-            className=' relative w-full !flex-row !flex !justify-center !items-start'>
+        <ThumbnailsPane className="w-full">
             {(meta) => {
-                const isActive = state.currentPage === meta.pageIndex + 1;
+                const page = meta.pageIndex + 1;
+                const isActive = state.currentPage === page;
                 return (
-                    <div
+                    <button
+                        type="button"
                         key={meta.pageIndex}
-                        style={{
-                            position: 'relative',
-                            // height: meta.wrapperHeight,
-                            cursor: 'pointer',
+                        aria-label={`Page ${page}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        style={{ top: meta.top, width: meta.width, height: meta.wrapperHeight }}
+                        className={cn(
+                            'group absolute left-1/2 flex -translate-x-1/2 flex-col focus-visible:outline-none',
+                        )}
+                        onClick={() => {
+                            provides?.scrollToPage({ pageNumber: page });
+                            onPick();
                         }}
-                        className={`border  w-fit my-4 !shadow-[inset_0_0_5px_rgba(200,200,200,0.2)]  flex flex-col justify-center items-center rounded-xl overflow-hidden hover:border-blue-400/30 transition-all duration-400 ease-out bg-slate-900/40 hover:shadow-blue-500/10 ${isActive ? 'border-blue-400/40 ring-2 ring-blue-400/20 bg-blue-900/20 scale-105' : 'border-slate-700/30'}`}
-                        onClick={() =>
-                            provides?.scrollToPage({ pageNumber: meta.pageIndex + 1 })
-                        }
                     >
-                        <div
-                            style={{
-                                width: meta.width * 1.4,
-                                height: meta.height * 1.3,
-                            }}
-                            className="bg-white bg-contain overflow-hidden rounded-t-xl"
-                        >
-                            <ThumbImg className='h-full w-full ' meta={meta} />
-                        </div>
-                        <div className="px-2 py-2 text-xs text-center text-white/70 font-bold bg-slate-900/40 backdrop-blur-xl">
-                            page {meta.pageIndex + 1}
-                        </div>
-                    </div>
+                        <span className={cn('block w-full overflow-hidden rounded-[3px] bg-white outline outline-2 outline-offset-2 transition-[outline-color] duration-200', isActive ? 'outline-p1' : 'outline-transparent group-hover:outline-white/40 group-focus-visible:outline-p5')} style={{ height: meta.height }}>
+                            <ThumbImg className="h-full w-full" alt="" meta={meta} />
+                        </span>
+                        <span className={cn('flex w-full flex-1 items-center justify-center text-[13px] font-semibold tabular-nums tracking-normal', isActive ? 'text-white' : 'text-white/70')}>
+                            {page}
+                        </span>
+                    </button>
                 );
             }}
         </ThumbnailsPane>
     );
 });
-ThumbnailsPanel.displayName = "ThumbnailsPanel";
+ThumbnailsPanel.displayName = 'ThumbnailsPanel';
 
-
-export default ThumbnailsPanel
+export default ThumbnailsPanel;

@@ -1,22 +1,20 @@
-import React from 'react';
 import { useRedactionCapability } from '@embedpdf/plugin-redaction/react';
 
-const RedactionMenu = (props) => {
+const RedactionMenu = ({ selected, menuWrapperProps, rect, item }) => {
   const { provides } = useRedactionCapability();
-  if (!props.selected) return null;
+  if (!selected) return null;
   return (
-    <div {...props.menuWrapperProps}>
+    <div {...menuWrapperProps}>
       <div
-        className='bg-black/40 backdrop-blur-md p-2 rounded-xl flex flex-row justify-center items-center'
-        style={{
-          position: 'absolute',
-          top: props.rect.size.height + 10,
-          left: 0,
-          pointerEvents: 'auto'
-        }}
+        className="flex items-center gap-1 rounded-xl bg-[#090e24] shadow-[inset_0_0_0_1px_rgba(122,146,236,0.3)] p-1.5 text-white"
+        style={{ position: 'absolute', top: rect.size.height + 10, left: 0, pointerEvents: 'auto' }}
       >
-        <button className='bg-red-500 text-xs rounded-[9px] px-4 py-2' onClick={() => provides?.commitPending(props.item.page, props.item.id)}>Add</button>
-        <button className='text-xs rounded-xl px-4 py-2' onClick={() => provides?.removePending(props.item.page, props.item.id)}>Remove</button>
+        <button type="button" title="Remove this content from the PDF for good" className="min-h-10 rounded-[9px] bg-red-600 px-4 text-sm font-semibold hover:bg-red-500" onClick={() => provides?.commitPending(item.page, item.id)}>
+          Redact
+        </button>
+        <button type="button" className="min-h-10 rounded-[9px] px-4 text-sm hover:bg-[#121b45]" onClick={() => provides?.removePending(item.page, item.id)}>
+          Cancel
+        </button>
       </div>
     </div>
   );

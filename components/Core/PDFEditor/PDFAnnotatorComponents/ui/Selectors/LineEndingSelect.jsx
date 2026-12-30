@@ -1,4 +1,3 @@
-import React from 'react'
 import GenericSelect from './GenericSelect';
 import { PdfAnnotationLineEnding } from '@embedpdf/models';
 const LineEndingIcon = ({ ending, position }) => {
@@ -26,10 +25,10 @@ const LineEndingIcon = ({ ending, position }) => {
     };
     const marker = MARKERS[ending];
     const lineEndX = LINE_ENDPOINT_ADJUSTMENTS[ending] ?? 77;
-    const groupTransform = position === 'start' ? 'rotate(180 40 5)' : '';
+    const groupTransform = position === 'start' ? 'rotate(180 40 8)' : '';
 
     return (
-        <svg width="72" height="16" viewBox="0 0 72 16" className="text-white">
+        <svg width="72" height="16" viewBox="0 0 80 16" className="min-w-0 text-white">
             <g transform={groupTransform}>
                 <line x1="4" y1="8" x2={lineEndX} y2="8" stroke="currentColor" strokeWidth="1.5" />
                 {marker && (
@@ -61,11 +60,12 @@ const ENDINGS = [
 ];
 const LineEndingSelect = ({ value, onChange, position }) => (
 	<GenericSelect
+		label={position === 'start' ? 'Start of the line' : 'End of the line'}
 		value={value}
 		onChange={onChange}
 		options={ENDINGS}
 		getOptionKey={(e) => e}
-		triggerClass="px-4 py-3"
+		triggerClass="px-2.5"
 		renderValue={(v) => <LineEndingIcon ending={v} position={position} />}
 		renderOption={(e) => (
 			<div className="px-2 py-3">

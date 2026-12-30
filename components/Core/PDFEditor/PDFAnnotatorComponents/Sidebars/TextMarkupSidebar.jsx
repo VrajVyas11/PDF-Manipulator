@@ -1,11 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Select from '@/components/Core/Kit/Select';
 import Slider from '../ui/Slider';
-import ColorSwatch from '../ui/ColorSwatch';
-import useDebounce from '../hooks/useDebounce';
+import ColorSwatches from '../ui/ColorSwatches';
+import Section from '../ui/Section';
+import useApplySoon from '../hooks/useApplySoon';
 import { useAnnotationCapability } from '@embedpdf/plugin-annotation/react';
 import { blendModeSelectOptions, PdfBlendMode } from '@embedpdf/models';
 
-// TextMarkupSidebar Component (converted to React)
+/** The library's names, in the site's spelling: "Color Dodge" becomes "Colour dodge". */
+const nameOf = (label) => label.charAt(0) + label.slice(1).toLowerCase().replace('olor', 'olour');
+const BLEND_MODES = blendModeSelectOptions.map(({ value, label }) => ({ value: String(value), label: nameOf(label) }));
+
 const TextMarkupSidebar = ({
     selected,
     activeTool,
@@ -37,10 +42,13 @@ const TextMarkupSidebar = ({
         } else if (activeTool) {
             annotation.setToolDefaults(activeTool.id, patch);
         }
-    }, [activeTool, anno.id, anno.pageIndex, annotation, editing])
+    }, [activeTool, anno?.id, anno?.pageIndex, annotation, editing])
 
-    const debOpacity = useDebounce(opacity, 300);
-    useEffect(() => applyPatch({ opacity: debOpacity }), [applyPatch, debOpacity]);
+    const applySoon = useApplySoon(applyPatch);
+    const changeOpacity = (value) => {
+        setOpacity(value);
+        applySoon({ opacity: value });
+    };
 
     const changeColor = (c) => {
         setColor(c);
@@ -57,39 +65,22 @@ const TextMarkupSidebar = ({
     return (
         <>
             {/* color */}
-            <section className="mb-8">
-                <label className="mb-4 block text-sm font-extrabold text-white  pb-2 tracking-wide">Colors</label>
-                <div className="grid grid-cols-6 gap-2">
-                    {colorPresets.map((c) => (
-                        <ColorSwatch key={c} color={c} active={c === color} onSelect={changeColor} />
-                    ))}
-                </div>
-            </section>
+            <Section title="Colour">
+                <ColorSwatches colors={colorPresets} value={color} onChange={changeColor} />
+            </Section>
 
             {/* opacity */}
-            <section className="mb-8">
-                <label className="mb-2 flex flex-row justify-between items-center text-sm font-extrabold text-white  pb-2 tracking-wide">Density <span className="text-xs text-slate-400">{Math.round(opacity * 100)}%</span></label>
-                <Slider value={opacity} min={0.1} max={1} step={0.05} onChange={setOpacity} />
+            <Section title="Opacity" value={`${Math.round(opacity * 100)}%`}>
+                <Slider label="Opacity" value={opacity} min={0.1} max={1} step={0.05} onChange={changeOpacity} />
 
-            </section>
+            </Section>
 
             {/* blend mode */}
-            <section className="mb-8">
-                <label className="mb-2 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Fusion Mode</label>
-                <select
-                    className="w-full rounded-xl border border-slate-700/50 bg-slate-950 px-3 py-3 text-sm text-slate-200 backdrop-blur-xl focus:outline-none focus:ring-2 focus:ring-blue-400/30 focus:border-blue-400/40"
-                    value={blend}
-                    onChange={(e) => changeBlend(parseInt(e.target.value, 10))}
-                >
-                    {blendModeSelectOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                            {o.label}
-                        </option>
-                    ))}
-                </select>
-            </section>
+            <Section title="Blend mode">
+                <Select label="Blend mode" value={String(blend)} options={BLEND_MODES} onChange={(value) => changeBlend(Number(value))} />
+            </Section>
         </>
     );
 };
 
-export default TextMarkupSidebar
+export default TextMarkupSidebar;

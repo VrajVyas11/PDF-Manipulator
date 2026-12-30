@@ -1,33 +1,22 @@
 "use client";
 import Link from "next/link";
-import React from "react";
 import Image from "next/image";
-// import { useRouter } from "next/navigation";
+import Brand from "./Brand";
 import { navLinks } from "../../app/Constants/index.ts";
 import { usePathname } from 'next/navigation'
 import { Github, Linkedin } from "lucide-react";
 const Sidebar = () => {
-  // const router = useRouter();
   const location = usePathname()
-  // const handleLinkClick = (url) => {
-  //   router.push(url);
-  // };
 
   return (
-    <aside className="hidden overflow-auto min-h-screen w-72  border-2 bg-opacity-40 border-s2 bg-black py-5 shadow-md shadow-purple-200/50 lg:flex    p-5 ">
-      <div className="flex size-full flex-col gap-5">
-        <h1 className="text-[1rem] font-bold mt-5 flex  flex-row justify-start items-center gap-3 md:text-[1.4rem] lg:text-[1.4rem] font-pacifico pb-1 text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-cyan-400 drop-shadow-lg">
-          <Link href="/" className="flex items-center gap-2">
-            <Image
-              src="/images/UI_Nav/logo.svg"
-              alt="logo"
-              width={30}
-              height={30}
-            />
+    <aside className="scroll-hide hidden overflow-auto sticky top-0 h-screen h-dvh w-72  border-2 bg-opacity-40 border-[#0C1838] bg-black py-5 shadow-md shadow-purple-200/50 lg:flex    p-5 ">
+      <div className="flex min-h-full w-full h-fit flex-col gap-5">
+        <div className="mb-1 mt-4">
+          <Link href="/" className="flex min-h-10 items-center gap-2.5 text-[24px]">
+            <Brand size={38} />
           </Link>
-          PDF Manipulator
-        </h1>
-        <nav className="h-full flex-col justify-around md:flex ">
+        </div>
+        <nav className="flex-1 flex-col justify-around gap-5 md:flex ">
           <ul className="hidden w-full flex-col items-start gap-1 md:flex">
             {navLinks.slice(0, 9).map((link) => {
               const isActive = link.URL === location;
@@ -39,6 +28,7 @@ const Sidebar = () => {
                   <Link
                     href={link.URL}
                     prefetch={true} // Enable prefetching
+                    aria-current={isActive ? "page" : undefined}
                     className={`relative w-full  ${isActive
                       ? "g5"
                       : "text-gray-300  "
@@ -84,7 +74,7 @@ const Sidebar = () => {
                       {link.icon && (
                         <Image
                           src={link.icon}
-                          alt='logo'
+                          alt=''
                           width={28}
                           height={28}
                           className={`${isActive && 'brightness-200'}`}
@@ -109,12 +99,13 @@ const Sidebar = () => {
                 key={link.id}
                 className="w-full whitespace-nowrap overflow-hidden rounded-full hover:bg-opacity-70 transition-all duration-150 ease-in-out flex items-center justify-start text-[16px] font-semibold leading-[140%]"
               >
-                <button
-                  onClick={() => window.open(link.URL, "_blank")}
+                <a
+                  href={link.URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="relative w-full gap-2 shadow-200 shadow-gray-800 rounded-full flex flex-row justify-start items-center group"
                 >
                   <span className="relative flex justify-around p-1 items-center w-auto before:g7 g4 min-h-fit rounded-full before:absolute before:inset-0 before:opacity-0 before:transition-opacity before:duration-500 before:content-[''] group-hover:before:opacity-100 overflow-hidden">
-                    {link.icon && (
                       <div className={`flex justify-center rounded-full items-center  ${link.name === "LinkedIn" ? "bg-blue-600" : "bg-white"} h-9 w-9 p-1.5`}>
                         {link.name === "LinkedIn"?
                             <Linkedin className=" fill-white object-contain"/>
@@ -122,12 +113,11 @@ const Sidebar = () => {
                             <Github className={`object-contain fill-black text-black`}/>
                           }
                       </div>
-                    )}
                   </span>
                   <span className="z-2 font-semibold tracking-wide normal-case rounded-full font-poppins text-xs mr-2 text-white">
                     {link.name}
                   </span>
-                </button>
+                </a>
               </li>
             ))}
           </ul>

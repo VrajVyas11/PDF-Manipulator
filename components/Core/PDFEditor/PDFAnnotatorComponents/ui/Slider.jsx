@@ -1,22 +1,26 @@
-const Slider = ({
-	value,
-	min = 0,
-	max = 1,
-	step = 0.1,
-	onChange,
-}) => (
+import { cn } from '@/lib/utils';
+
+const TRACK = cn(
+	'[&&::-webkit-slider-runnable-track]:![background:linear-gradient(to_right,#fff_var(--done),rgba(255,255,255,0.18)_var(--done))]',
+	'[&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:[background:linear-gradient(to_right,#fff_var(--done),rgba(255,255,255,0.18)_var(--done))]',
+);
+const THUMB = cn(
+	'[&&::-webkit-slider-thumb]:!-mt-2 [&&::-webkit-slider-thumb]:!size-5 [&&::-webkit-slider-thumb]:!bg-white',
+	'[&&::-moz-range-thumb]:size-5 [&&::-moz-range-thumb]:border-0 [&&::-moz-range-thumb]:bg-white',
+);
+
+const Slider = ({ label, value, min = 0, max = 1, step = 0.1, onChange }) => (
 	<input
 		type="range"
-		className="range-sm mb-3 h-3.5  w-full cursor-pointer appearance-none rounded-full bg-slate-700/50"
+		aria-label={label}
+		className={cn('h-10 w-full cursor-pointer appearance-none rounded-xl bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-p1', TRACK, THUMB)}
 		value={value}
 		min={min}
 		max={max}
 		step={step}
-		onInput={(e) => onChange(parseFloat(e.target.value))}
-		style={{
-			background: `linear-gradient(to right, #0055FF80 ${((value - min) / (max - min)) * 100}%, #284247 ${((value - min) / (max - min)) * 100}%)`,
-		}}
+		onChange={(e) => onChange(parseFloat(e.target.value))}
+		style={{ '--done': `${((value - min) / (max - min)) * 100}%` }}
 	/>
 );
 
-export default Slider
+export default Slider;

@@ -1,0 +1,128 @@
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: url("./scene.svg") center / cover;
+  cursor: pointer;
+}
+
+/* A file is held over the page. */
+.scene::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed #2ef2ff;
+  border-radius: 16px;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.stage[data-over] .scene::after { opacity: 1; }
+
+.picture {
+  width: min(100%, 580px);
+  height: min(44vw, clamp(120px, 31dvh, 300px));
+  margin-bottom: clamp(18px, 4dvh, 40px);
+}
+
+.title {
+  font-size: min(10vw, clamp(34px, 7dvh, 60px));
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.text {
+  max-width: 56ch;
+  margin-top: 10px;
+  font-size: clamp(16px, 1.25vw, 19px);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 460px;
+  margin-top: clamp(18px, 3.6dvh, 34px);
+}
+
+.controls .target {
+  width: auto;
+  min-width: min(100%, 270px);
+  border-radius: 14px;
+}
+
+.controls .choose {
+  min-height: 56px;
+  padding-inline: 34px;
+  font-size: 16px;
+}
+
+.controls .hint {
+  max-width: none;
+  font-size: 14px;
+}
+
+.controls > [role="radiogroup"] {
+  display: grid;
+  width: min(100%, 340px);
+  grid-template-columns: 1fr 1fr;
+}
+
+.controls > section {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #04060f;
+  box-shadow: inset 0 0 0 1px rgba(122, 146, 236, 0.3);
+  text-align: left;
+}
+
+/* The chosen tool is lit less than the button. */
+.controls > [role="radiogroup"] > [aria-checked="true"] {
+  filter: none;
+  box-shadow: inset 0 0 0 1px rgba(122, 146, 236, 0.75);
+}
+
+.controls .choose { filter: brightness(1.2); }
+
+/* The setting, and unfinished work, take their room from the drawing. */
+.stage:has(.controls > [role="radiogroup"]) .picture { height: min(44vw, clamp(96px, 26dvh, 260px)); }
+.stage:has(.controls > section) .picture { height: clamp(72px, 17dvh, 200px); }
+
+/* The text about a tool belongs to its start screen. */
+:global(main):has(.open) :global([data-guide]) { display: none; }
+
+/* With a file open the same picture lies darker behind the work, and stays in place when the work scrolls. */
+:global(main):has(.open) {
+  background: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), #000 url("./scene.svg") center / cover;
+}
+
+/* Below 1024px the whole document scrolls. */
+@media (max-width: 1023px) {
+  :global(main):has(.open) { background: none; }
+
+  :global(main):has(.open)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), #000 url("./scene.svg") center / cover;
+  }
+}

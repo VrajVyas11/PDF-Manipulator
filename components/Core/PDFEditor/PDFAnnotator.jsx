@@ -1,11 +1,9 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable react-hooks/rules-of-hooks */
-import React, {
+import {
 	useState,
 	useRef,
-	useEffect,
 	useCallback,
 	useMemo,
+	useSyncExternalStore,
 } from 'react';
 import { createPluginRegistration } from '@embedpdf/core';
 import { EmbedPDF } from '@embedpdf/core/react';
@@ -39,7 +37,7 @@ import { PanPluginPackage } from '@embedpdf/plugin-pan/react';
 import {
 	ThumbnailPluginPackage,
 } from '@embedpdf/plugin-thumbnail/react';
-import { ZoomPluginPackage, } from '@embedpdf/plugin-zoom/react';
+import { ZoomMode, ZoomPluginPackage } from '@embedpdf/plugin-zoom/react';
 import { RotatePluginPackage, Rotate } from
 	'@embedpdf/plugin-rotate/react';
 import { PrintPluginPackage } from
@@ -48,7 +46,6 @@ import { SpreadPluginPackage } from '@embedpdf/plugin-spread/react';
 import { SearchLayer, SearchPluginPackage } from
 	'@embedpdf/plugin-search/react';
 import {
-	AnnotationPluginPackage,
 	AnnotationLayer,
 } from '@embedpdf/plugin-annotation/react';
 import { HistoryPluginPackage } from
@@ -62,16 +59,21 @@ import {
 	Menu,
 	Palette,
 	Layers,
+	Loader2,
 } from 'lucide-react';
 
 // Import models for types
 import {
 	PdfAnnotationSubtype,
 } from '@embedpdf/models';
-import Image from 'next/image';
-import { useToast } from '../../../hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { baseName } from '@/lib/pageFiles';
+import { describePdfError } from '@/lib/pdfFile';
+import { Button, Workspace, useNotify } from '@/components/Core/Kit';
+import { useTakePdf } from './PDFAnnotatorComponents/FileUpload';
 import MainToolbar from './PDFAnnotatorComponents/MainToolbar';
-import DownloadComponent from './PDFAnnotatorComponents/DownloadComponent';
+import { AnnotationPackage } from './PDFAnnotatorComponents/annotationPackage';
+import LoadWatcher from './PDFAnnotatorComponents/LoadWatcher';
 import PageControls from './PDFAnnotatorComponents/PageControls';
 import ThumbnailsPanel from './PDFAnnotatorComponents/ThumbnailsPanel';
 import StylesPanel from './PDFAnnotatorComponents/StylesPanel';
@@ -82,140 +84,105 @@ import TextMarkupSidebar from './PDFAnnotatorComponents/Sidebars/TextMarkupSideb
 import SearchRenderer from './PDFAnnotatorComponents/SearchRenderer';
 import ShapeSidebar from './PDFAnnotatorComponents/Sidebars/ShapeSidebar';
 import StampSidebar from './PDFAnnotatorComponents/Sidebars/StampSidebar';
-const PDFAnnotator = () => {
-	// const [pdfUrl, setPdfUrl] = useState();	//'https://snippet.embedpdf.com/ebook.pdf'
-	const [showSidebar, setShowSidebar] = useState(true);
-	const [sidebarTab, setSidebarTab] = useState('thumbnails'); // 'thumbnails' or 'styles'
-	const [searchQuery, setSearchQuery] = useState('');
-	// const [showSearch, setShowSearch] = useState(false);
+
+const TABS = [
+	{ id: 'thumbnails', label: 'Pages', icon: Layers },
+	{ id: 'styles', label: 'Styles', icon: Palette },
+	{ id: 'search', label: 'Find text', icon: Search },
+];
+const ROUND = 'flex size-9 [@media(pointer:coarse)]:size-10 shrink-0 items-center justify-center rounded-xl text-p5 transition-colors duration-200 hover:bg-[#121b45] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-p1';
+
+// The library throws when a page shows by less than a pixel and so has no tiles. Those pages keep the tiles they had.
+const TilingPackage = {
+	...TilingPluginPackage,
+	reducer: (state, action) => TilingPluginPackage.reducer(state, action.type === 'UPDATE_VISIBLE_TILES'
+		? { ...action, payload: Object.fromEntries(Object.entries(action.payload).filter(([, tiles]) => tiles.length)) }
+		: action),
+};
+
+const WIDE = '(min-width: 1280px)';
+const watchWidth = (onChange) => {
+	const query = window.matchMedia(WIDE);
+	query.addEventListener('change', onChange);
+	return () => query.removeEventListener('change', onChange);
+};
+
+/** `source` is the open PDF: { file, url }. */
+const PDFAnnotator = ({ source, onFile, onClose }) => {
+	const notify = useNotify();
+	const wide = useSyncExternalStore(watchWidth, () => window.matchMedia(WIDE).matches, () => true);
+	const takePdf = useTakePdf(onFile);
+	// The panel is open from the start on wide screens. On small ones it lies over the page, so it only opens when asked.
+	const [panelOpen, setPanelOpen] = useState(null);
+	const showSidebar = panelOpen ?? wide;
+	const [sidebarTab, setSidebarTab] = useState('thumbnails');
 	const [annotationMode, setAnnotationMode] = useState('select');
-	const [toolDropdown, setToolDropdown] = useState(null); // 'shapes', 'lines', 'markup', etc.
 	const [scrollLayout, setScrollLayout] = useState(ScrollStrategy.Vertical);
-
-	// const fileInputRef = useRef(null); // upload PDF
-	const annotationApiRef = useRef(null);
-
-	//page change related stuff here
 	const [selectedAnnotation, setSelectedAnnotation] = useState(null);
+	const annotationApiRef = useRef(null);
+	const exportRef = useRef(null);
 
+	const openPanel = useCallback((tab, show = true) => {
+		setSidebarTab(tab);
+		if (show && window.matchMedia(WIDE).matches) setPanelOpen(true);
+	}, []);
+	const closeOnSmall = useCallback(() => {
+		if (!window.matchMedia(WIDE).matches) setPanelOpen(false);
+	}, []);
 
-	//file upload related shit
-	const [dragActive, setDragActive] = useState(false);
-	const { toast } = useToast();
-	const [pdfFile, setPdfFile] = useState(null);
-	const [pdfUrl, setPdfUrl] = useState(null); // Changed from useState(); to useState(null);
+	// Another PDF starts with nothing selected.
+	const [shown, setShown] = useState(source);
+	if (shown !== source) {
+		setShown(source);
+		setAnnotationMode('select');
+		setSelectedAnnotation(null);
+	}
 
-	// Replace the existing handleFileChange function
-	const handleFileChange = (e) => {
-		const file = e.target.files[0];
-		if (file && file.type === 'application/pdf') {
-			if (pdfUrl) {
-				URL.revokeObjectURL(pdfUrl); // Revoke previous URL if exists
-			}
-			setPdfFile(file);
-			setPdfUrl(URL.createObjectURL(file));
-		} else {
-			showToastError('Please upload a valid PDF file');
+	const onLoadError = useCallback(async () => {
+		const { file } = source;
+		onClose();
+		let reason;
+		let cause;
+		try {
+			const { openPdf } = await import('@/lib/pdfjs');
+			const { close } = await openPdf(new Uint8Array(await file.arrayBuffer()));
+			close();
+		} catch (error) {
+			cause = error;
+			reason = describePdfError(error);
 		}
-	};
-	const showToastError = useCallback((message) => {
-		toast({
-			variant: "destructive",
-			title: (
-				<div className="flex items-center w-full gap-3">
-					{/* subtle check icon */}
-					<svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-red-400 flex-shrink-0" viewBox="0 0 20 20"
-						fill="currentColor"
-						aria-hidden="true">
-						<path fillRule="evenodd" d="M6.99486 7.00636C6.60433 7.39689 6.60433 8.03005 6.99486 8.42058L10.58 12.0057L6.99486 15.5909C6.60433 15.9814 6.60433 16.6146 6.99486 17.0051C7.38538 17.3956 8.01855 17.3956 8.40907 17.0051L11.9942 13.4199L15.5794 17.0051C15.9699 17.3956 16.6031 17.3956 16.9936 17.0051C17.3841 16.6146 17.3841 15.9814 16.9936 15.5909L13.4084 12.0057L16.9936 8.42059C17.3841 8.03007 17.3841 7.3969 16.9936 7.00638C16.603 6.61585 15.9699 6.61585 15.5794 7.00638L11.9942 10.5915L8.40907 7.00636C8.01855 6.61584 7.38538 6.61584 6.99486 7.00636Z" />
-					</svg>
-					<div className="text-left ">
-						<div className="text-sm md:text-base font-semibold text-red-100">
-							{message}
-						</div>
-					</div>
-				</div>
-			),
-			className:
-				"flex items-center justify-between gap-3 w-full max-w-[640px] bg-gradient-to-r from-slate-900/60 to-slate-800/40 border border-red-500/10 p-3 md:p-4 rounded-2xl shadow-lg backdrop-blur-md",
-		});
-	}, [toast]);
+		notify.error(`“${file.name}” could not be opened.`, { note: reason ?? 'It may be damaged. Open it in a PDF reader to check, then try again.', cause });
+	}, [source, notify, onClose]);
 
-
-	const handleDrag = (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(true);
-	};
-	const handleDrop = (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(false);
-		const file = e.dataTransfer.files[0];
-		if (file && file.type === 'application/pdf') {
-			if (pdfUrl) {
-				URL.revokeObjectURL(pdfUrl); // Revoke previous URL if exists
-			}
-			setPdfFile(file);
-			setPdfUrl(URL.createObjectURL(file));
-		} else {
-			showToastError('Please upload a valid PDF file');
-		}
-	};
-	const handleDragLeave = () => {
-		setDragActive(false);
-	};
-
-	useEffect(() => {
-		return () => {
-			if (pdfUrl) {
-				URL.revokeObjectURL(pdfUrl);
-			}
-		};
-	}, [pdfUrl]);
-
-
-	// const downloadPdf = useCallback(async () => {
-	// 	try {
-	// 		if (exportApi) {
-	// 			console.log("i am clicked")
-	// 			exportApi.download();
-	// 		}
-	// 	}
-	// 	catch (err) {
-	// 		console.log(err)
-	// 	}
-	// }, [exportApi]);
-
-	// Memoize plugins so they don't re-register on every render
+	// New plugins reload the PDF, so they only change with the file.
 	const plugins = useMemo(
 		() => [
 			createPluginRegistration(LoaderPluginPackage, {
 				loadingOptions: {
 					type: 'url',
 					pdfFile: {
-						id: 'pdf-document',
-						name: pdfFile?.name || 'document.pdf',
-						url: pdfUrl,
+						id: source?.url, // The engine keeps pages by id, so every file needs its own
+						name: source?.file.name,
+						url: source?.url,
 					},
 				},
 			}),
 			createPluginRegistration(ViewportPluginPackage),
 			createPluginRegistration(RenderPluginPackage),
-			createPluginRegistration(TilingPluginPackage),
+			createPluginRegistration(TilingPackage),
 			createPluginRegistration(InteractionManagerPluginPackage),
 			createPluginRegistration(SelectionPluginPackage),
 			createPluginRegistration(HistoryPluginPackage),
 			createPluginRegistration(PanPluginPackage),
-			createPluginRegistration(ScrollPluginPackage, {
-				strategy: scrollLayout
-			}),
+			createPluginRegistration(ScrollPluginPackage),
 			createPluginRegistration(ThumbnailPluginPackage, {
-				width: 96,
-				gap: 6,
+				width: 136,
+				gap: 14,
+				labelHeight: 34,
+				paddingY: 16,
 			}),
 			createPluginRegistration(ZoomPluginPackage, {
-				initialZoom: 1.0,
+				defaultZoomLevel: ZoomMode.Automatic,
 				minZoom: 0.25,
 				maxZoom: 5.0,
 			}),
@@ -223,7 +190,7 @@ const PDFAnnotator = () => {
 			createPluginRegistration(PrintPluginPackage),
 			createPluginRegistration(SpreadPluginPackage),
 			createPluginRegistration(SearchPluginPackage),
-			createPluginRegistration(AnnotationPluginPackage, {
+			createPluginRegistration(AnnotationPackage, {
 				annotationAuthor: 'User',
 			}),
 			// Register and configure the capture plugin
@@ -237,250 +204,146 @@ const PDFAnnotator = () => {
 				drawBlackBoxes: false, // Draw black boxes over redacted content
 			}),
 			createPluginRegistration(ExportPluginPackage, {
-				defaultFileName: `${pdfFile?.name ?? "annotated"}.pdf`,
+				defaultFileName: `${baseName(source?.file.name ?? '')}-annotated.pdf`,
 			}),
 		],
-		[pdfUrl, pdfFile, scrollLayout] // Updated dependencies to include pdfFile for name
+		[source]
 	);
 
-	const { engine, isLoading, error } = usePdfiumEngine();
+	const { engine, isLoading, error } = usePdfiumEngine(ENGINE);
 
-
-	useEffect(() => {
-		setSearchQuery('');
-	}, [pdfUrl]);
 
 	if (error) {
 		return (
-			<div className="flex items-center justify-center h-screen bg-black text-white/80">
-				<div className="text-center p-10 bg-black/30 border border-blue-500/20 rounded-2xl shadow-2xl backdrop-blur-xl">
-					<p className="text-xl mb-3 font-bold text-blue-400">PDF Engine Error</p>
-					<p className="text-sm text-gray-400 mb-5">{error.message}</p>
-					<button
-						onClick={() => window.location.reload()}
-						className="px-6 py-2 bg-blue-900/50 hover:bg-blue-800/50 rounded-xl transition-all duration-300 font-semibold text-blue-100 border border-blue-500/30 backdrop-blur-sm"
-					>
-						Reload
-					</button>
+			<Workspace>
+				<div className="flex flex-col items-center gap-4 py-12 text-center">
+					<p className="text-lg font-semibold text-p4">The annotator could not start</p>
+					<p className="text-sm text-p5">Check your connection, then load the page again.</p>
+					<Button onClick={() => window.location.reload()}>Load again</Button>
 				</div>
-			</div>
+			</Workspace>
 		);
 	}
 
+	const starting = isLoading || !engine;
+
 	return (
-		<div className=" flex w-full justify-center items-center flex-col">
-			<div className="w-full pr-0 lg:pr-4 md:mb-4 mb-0">
-				<div className="min-h-[200px] rounded-lg p-4 pt-0">
-					<div className="flex w-full flex-col justify-center items-center text-center">
-						<div className="flex w-full min-w-fit px-3 md:px-12 py-6 justify-self-center flex-col">
-							<div className="flex w-full flex-col  justify-between items-center pb-4 gap-4 md:flex-row">
-								<h3 className="text-[30px] justify-center md:justify-normal flex w-full font-bold md:text-[38px] leading-[110%] text-p5">
-									Upload PDF File
-								</h3>
-								<div className='w-full  flex justify-center items-center flex-row'>
-									<DownloadComponent pdfUrl={pdfUrl} isLoading={isLoading} engine={engine} />
-									<div className='flex justify-center items-center'>
-										{isLoading || !engine && (
-											<div className="w-6 ml-4 flex justify-self-center sm:w-8 h-6 sm:h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-										)}
-									</div>
-								</div>
-
-							</div>
-
-							<div className="w-full md:mt-3 flex flex-col gap-8">
-								<div
-									className={`flex-center ${dragActive ? "scale-105" : ""} min-w-72 md:min-w-full flex h-48 cursor-pointer flex-col gap-5 rounded-[16px] border border-dashed bg-[#7986AC] bg-opacity-20 border-p1 border-opacity-40 justify-center items-center text-white text-center w-full backdrop-blur-lg brightness-125 overflow-hidden shadow-[inset_0_0_10px_rgba(0,0,0,1)]`}
-									onDragOver={handleDrag}
-									onDragLeave={handleDragLeave}
-									onDrop={handleDrop}
-									onClick={() => document.getElementById('fileInput')?.click()}
-								>
-									<div className="rounded-[16px] bg-s0/40 p-5 shadow-sm shadow-purple-200/50">
-										<input
-											id="fileInput"
-											type="file"
-											accept=".pdf"
-											className="hidden"
-											onChange={handleFileChange}
-										/>
-										<Image
-											src="/images/ButtonUtils/add.svg"
-											alt="Add Image"
-											width={24}
-											height={24}
-											className='brightness-125 '
-										/>
-									</div>
-									<p className=" font-normal text-[16px] leading-[140%] brightness-75 text-p5">
-										{pdfFile ? pdfFile.name : 'Click here to upload PDF'}
-									</p>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-				{pdfUrl && <div className="flex relative flex-col rounded-3xl over mt-12 overflow-hidden h-screen bg-black text-white font-mono">
-					{isLoading || !engine ? (
-						<div className="flex items-center justify-center h-screen bg-black">
-							<div className="text-center bg-black/30 backdrop-blur-xl p-10 rounded-2xl border border-blue-500/20">
-								<div className="animate-pulse rounded-full h-16 w-16 border-2 border-blue-500 mx-auto mb-5"></div>
-								<p className="text-white text-lg font-semibold">Initializing Viewer</p>
-								<p className="text-gray-500 text-sm mt-2">Stand by for cosmic launch</p>
-							</div>
+		<Workspace className="max-lg:gap-3 max-lg:pb-0 max-lg:pt-4 max-sm:px-3">
+				<Button size="lg" icon="/images/ButtonUtils/download.svg" disabled={starting} className="max-sm:mx-2 lg:hidden" onClick={() => exportRef.current?.download()}>
+					Download
+				</Button>
+				<div
+					data-annotator
+					onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+					onDrop={(e) => {
+						if (!e.dataTransfer.types.includes('Files')) return;
+						e.preventDefault();
+						takePdf([...e.dataTransfer.files]);
+					}}
+					className="relative flex h-[85dvh] min-h-[480px] select-none flex-col overflow-hidden [&_[contenteditable=true]]:select-text [&_input]:select-text rounded-2xl border border-[#7a92ec]/30 bg-black text-white lg:h-auto lg:min-h-0 lg:flex-1"
+				>
+					{starting ? (
+						<div role="status" className="flex h-full flex-col items-center justify-center gap-4 text-sm text-p5">
+							<Loader2 size={28} aria-hidden className="animate-spin text-p1" />
+							Opening the PDF
 						</div>
 					) : (
-						<EmbedPDF engine={engine} plugins={plugins}>
-							<div className="flex flex-1  h-auto overflow-hidden relative">
-								{showSidebar ? (
-									<aside className="w-60 bg-slate-900/60 rounded-3xl rounded-r-none border-r border-blue-500/10 flex flex-col overflow-hidden shadow-2xl backdrop-blur-2xl z-40">
-										<nav className="flex flex-col border-b border-slate-800/50">
-											<div className='flex flex-row text-lg p-4 gap-3  justify-start items-center font-pacifico'>
-												<button
-													onClick={() => setShowSidebar(!showSidebar)}
-													className="p-2 flex justify-center hover:bg-slate-800/30 rounded-full transition-all duration-300 border border-slate-700/30"
-													title="Orbit Control"
-												>
-													<Menu size={25} className="text-blue-400" />
+						<EmbedPDF key={source.url} engine={engine} plugins={plugins}>
+							<LoadWatcher onError={onLoadError} />
+							<div className="relative flex flex-1 overflow-hidden">
+								{showSidebar && !wide && <button type="button" aria-label="Close the panel" className="absolute inset-0 z-40 bg-black/60" onClick={() => setPanelOpen(false)} />}
+								{showSidebar && (
+									<aside
+										data-panel
+										className={cn('z-50 flex w-60 shrink-0 select-none flex-col [&_input]:select-text overflow-hidden border-r border-[#7a92ec]/30 bg-[#04060f]', !wide && 'absolute inset-y-0 left-0 w-64')}
+									>
+										<div className="p-3 pb-2">
+											<div className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-[-0.02em]">
+												<button type="button" onClick={() => setPanelOpen(false)} className={ROUND} title="Hide the panel" aria-label="Hide the panel">
+													<Menu size={18} aria-hidden />
 												</button>
-												{/* <Image src={"/images/options/edit.svg"} alt='edit' width={300} height={300} className='bg-gray-700/30 h-11 w-11 p-2 rounded-full' /> */}
-												PDF Annotator
-
+												{TABS.find(({ id }) => id === sidebarTab).label}
 											</div>
-											<div className="flex !shadow-[inset_0_0_5px_rgba(200,200,200,0.2)] rounded-full mx-auto w-[85%] flex-row mb-3 gap-0 sm:gap-4 justify-between items-center">
-												{[
-													{
-														id: "thumbnails",
-														label: "thumbnails",
-														shortLabel: "Thumbnails",
-														icon: Layers,
-													},
-													{
-														id: "styles",
-														label: "styles",
-														shortLabel: "Styles",
-														icon: Palette,
-													},
-													{
-														id: "search",
-														label: "search",
-														shortLabel: "Search",
-														icon: Search,
-													},
-												].map((tab) => (
+											<div role="tablist" className="mt-3 flex gap-1.5">
+												{TABS.map(({ id, label, icon: Icon }) => (
 													<button
-														key={tab.id}
-														onClick={() => setSidebarTab(tab.id)}
-														className={`px-2 min-h-fit font-semibold py-4 text-xs sm:text-sm w-full  justify-center relative z-50 tracking-wider rounded-full flex items-center gap-2 duration-0 transition-all ${sidebarTab !== tab.id
-															? "" : " !shadow-[inset_0_0_5px_rgba(100,100,255,0.7)] bg-gray-950/70 backdrop-blur-md  text-white "
-															}`}
+														key={id}
+														type="button"
+														role="tab"
+														aria-selected={sidebarTab === id}
+														title={label}
+														aria-label={label}
+														onClick={() => setSidebarTab(id)}
+														className={cn(
+															'flex h-9 flex-1 [@media(pointer:coarse)]:h-10 items-center justify-center rounded-[11px] bg-[#090e24] text-p5 shadow-[inset_0_0_0_1px_rgba(122,146,236,0.3)] transition-colors hover:bg-[#121b45] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-p1',
+															sidebarTab === id && 'g4 text-white shadow-[inset_0_1px_0_rgba(196,203,245,0.35)]',
+														)}
 													>
-														<tab.icon strokeWidth={3} size={18} className="sm:w-5 sm:h-5" />
+														<Icon strokeWidth={2.2} size={17} aria-hidden />
 													</button>
 												))}
 											</div>
-										</nav>
-
-										<div className="flex-1 overflow-y-auto  ">
-											{
-												sidebarTab === 'thumbnails' ? (
-													<div
-														className={"flex w-full h-full"}
-														style={{ minHeight: 32 }}
-													>
-														<ThumbnailsPanel />
-													</div>
-												) : sidebarTab === 'styles' ? (
-													<StylesPanel
-														SIDEbars={SIDEbars}
-														selectedAnnotation={selectedAnnotation}
-														annotationMode={annotationMode}
-													/>
-												) : (
-													<SearchRenderer />
-												)
-											}
+										</div>
+										<div className="min-h-0 flex-1 overflow-y-auto">
+											{sidebarTab === 'thumbnails' && <ThumbnailsPanel onPick={closeOnSmall} />}
+											{sidebarTab === 'styles' && <StylesPanel SIDEbars={SIDEbars} selectedAnnotation={selectedAnnotation} annotationMode={annotationMode} />}
+											{sidebarTab === 'search' && <SearchRenderer onPick={closeOnSmall} />}
 										</div>
 									</aside>
-								) : (
-									<aside className="w-fit bg-slate-900/60 rounded-3xl rounded-r-none  border-r border-blue-500/10 flex flex-col overflow-hidden shadow-2xl backdrop-blur-2xl z-40">
-										<nav className="flex flex-col p-3 gap-4 border-b border-slate-800/50">
-
-											<button
-												onClick={() => setShowSidebar(!showSidebar)}
-												className="p-2 flex justify-center hover:bg-slate-800/30 rounded-full transition-all duration-300 border border-slate-700/30"
-												title="Orbit Control"
-											>
-												<Menu size={25} className="text-blue-400" />
-											</button>
-											<Image src={"/images/options/edit.svg"} alt='edit' width={300} height={300} className='bg-blue-700/10 brightness-200 h-12 w-12 p-3 rounded-full' />
-
-											<button
-												onClick={() => { setSidebarTab('thumbnails'); setShowSidebar(true) }}
-												className="p-2 mt-8 flex justify-center hover:bg-slate-800/30 rounded-xl transition-all duration-300 border border-slate-700/30"
-												title="Page Control"
-											>
-												<Layers strokeWidth={2.5} size={25} className="text-white" />
-											</button>
-											<button
-												onClick={() => { setSidebarTab('styles'); setShowSidebar(true) }}
-												className="p-2 flex justify-center hover:bg-slate-800/30 rounded-xl transition-all duration-300 border border-slate-700/30"
-												title="Style Control"
-											>
-												<Palette strokeWidth={2.5} size={25} className="text-white" />
-											</button>
-											<button
-												onClick={() => { setSidebarTab('search'); setShowSidebar(true) }}
-												className="p-2 flex justify-center hover:bg-slate-800/30 rounded-xl transition-all duration-300 border border-slate-700/30"
-												title="Scan Void"
-											>
-												<Search strokeWidth={2.5} size={25} className="text-white" />
-											</button>
-										</nav>
+								)}
+								{(!showSidebar || !wide) && (
+									<aside className="z-30 hidden shrink-0 flex-col gap-4 border-r border-[#7a92ec]/30 bg-[#04060f] p-2.5 sm:flex">
+										<button type="button" onClick={() => setPanelOpen(true)} className={ROUND} title="Show the panel" aria-label="Show the panel">
+											<Menu size={18} aria-hidden />
+										</button>
+										<div className="flex flex-col gap-1.5">
+											{TABS.map(({ id, label, icon: Icon }) => (
+												<button
+													key={id}
+													type="button"
+													onClick={() => {
+														setSidebarTab(id);
+														setPanelOpen(true);
+													}}
+													className={ROUND}
+													title={label}
+													aria-label={label}
+												>
+													<Icon strokeWidth={2.2} size={18} aria-hidden />
+												</button>
+											))}
+										</div>
 									</aside>
 								)}
-								<main className="flex-1 h-auto flex  flex-col overflow-hidden relative">
-									<div className=" z-30">
-										<MainToolbar
-											scrollLayout={scrollLayout}
-											setScrollLayout={setScrollLayout}
-											searchQuery={searchQuery}
-											setSearchQuery={setSearchQuery}
-											annotationMode={annotationMode}
-											setAnnotationMode={setAnnotationMode}
-											annotationApiRef={annotationApiRef}
-											setSelectedAnnotation={setSelectedAnnotation}
-											setSidebarTab={setSidebarTab}
-											setShowSidebar={setShowSidebar}
-											toolDropdown={toolDropdown}
-											setToolDropdown={setToolDropdown}
-										/>
-									</div>
+							<main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+									<MainToolbar
+										scrollLayout={scrollLayout}
+										setScrollLayout={setScrollLayout}
+										annotationMode={annotationMode}
+										setAnnotationMode={setAnnotationMode}
+										annotationApiRef={annotationApiRef}
+										setSelectedAnnotation={setSelectedAnnotation}
+										hasSelection={!!selectedAnnotation}
+										exportRef={exportRef}
+										openPanel={openPanel}
+										onMenu={() => setPanelOpen(true)}
+									/>
 
-									<div className="flex-1 overflow-hidden  backdrop-blur-sm relative z-10">
+									<div className="relative z-10 min-h-0 flex-1 overflow-hidden">
 										<GlobalPointerProvider draggable={false}>
 											<Viewport draggable={false}>
 												<Scroller
-													renderPage={({ width, height, pageIndex, scale, rotation }) => (
+													renderPage={({ width, height, rotatedWidth, rotatedHeight, pageIndex, scale, rotation }) => (
 														<div
-															className="pdf-page-container"
 															style={{
-																width,
-																height,
+																width: rotatedWidth,
+																height: rotatedHeight,
 																position: 'relative',
-																margin: '8px',
-																boxShadow: '0 0px 2px 0px rgba(200,200,200,0.8)',
-																borderRadius: 16,
+																borderRadius: 3,
 																overflow: 'hidden',
 															}}
 															onDragStart={(e) => e.preventDefault()}
 														>
-
-															<SearchLayer
-																pageIndex={pageIndex}
-																scale={scale}
-																className="pointer-events-none"
-															/>
 															<Rotate pageSize={{ width, height }}>
 																<PagePointerProvider
 																	pageIndex={pageIndex}
@@ -494,16 +357,18 @@ const PDFAnnotator = () => {
 																		pageIndex={pageIndex}
 																		scale={1}
 																		style={{
-																			// width: '100%',
-																			// height: '100%',
 																			userSelect: 'text',
 																			pointerEvents: 'auto',
-																			// backgroundColor: '#fff',
 																		}}
 																	/>
 																	<TilingLayer
 																		pageIndex={pageIndex}
 																		scale={scale}
+																	/>
+																	<SearchLayer
+																		pageIndex={pageIndex}
+																		scale={scale}
+																		className="pointer-events-none"
 																	/>
 																	<SelectionLayer
 																		pageIndex={pageIndex}
@@ -532,31 +397,29 @@ const PDFAnnotator = () => {
 							</div>
 						</EmbedPDF>
 					)}
-				</div>}
-
-			</div>
-		</div>
+				</div>
+		</Workspace>
 	);
 };
 
-
-
+// Served from this site. The library would load it from a public server. Its worker needs the full address.
+const ENGINE = { wasmUrl: new URL(String(new URL('@embedpdf/pdfium/pdfium.wasm', import.meta.url)), window.location.origin).href };
 
 // Sidebar Registry
 const SIDEbars = {
 	[PdfAnnotationSubtype.FREETEXT]: { component: FreeTextSidebar, title: 'Text' },
 	[PdfAnnotationSubtype.LINE]: {
 		component: LineSidebar,
-		title: (p) => (p.activeTool?.id === 'lineArrow' ? 'Vector' : 'Thread'),
+		title: (p) => (p.activeTool?.id === 'lineArrow' ? 'Arrow' : 'Line'),
 	},
-	[PdfAnnotationSubtype.POLYLINE]: { component: LineSidebar, title: 'PolyLine' },
+	[PdfAnnotationSubtype.POLYLINE]: { component: LineSidebar, title: 'Connected lines' },
 	[PdfAnnotationSubtype.INK]: { component: TextMarkupSidebar, title: 'Ink' },
 	[PdfAnnotationSubtype.HIGHLIGHT]: { component: TextMarkupSidebar, title: 'Highlight' },
 	[PdfAnnotationSubtype.UNDERLINE]: { component: TextMarkupSidebar, title: 'Underline' },
 	[PdfAnnotationSubtype.STRIKEOUT]: { component: TextMarkupSidebar, title: 'Strikethrough' },
 	[PdfAnnotationSubtype.SQUIGGLY]: { component: TextMarkupSidebar, title: 'Squiggly' },
 	[PdfAnnotationSubtype.CIRCLE]: { component: ShapeSidebar, title: 'Circle' },
-	[PdfAnnotationSubtype.SQUARE]: { component: ShapeSidebar, title: 'Aquare' },
+	[PdfAnnotationSubtype.SQUARE]: { component: ShapeSidebar, title: 'Rectangle' },
 	[PdfAnnotationSubtype.POLYGON]: { component: ShapeSidebar, title: 'Polygon' },
 	[PdfAnnotationSubtype.STAMP]: { component: StampSidebar, title: 'Image' },
 };

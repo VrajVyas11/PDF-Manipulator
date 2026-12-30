@@ -1,50 +1,52 @@
+import { useState } from 'react';
 import { useScroll } from '@embedpdf/plugin-scroll/react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import React from 'react'
+
+const ARROW = 'flex size-9 [@media(pointer:coarse)]:size-10 items-center justify-center rounded-xl text-p5 transition-colors duration-200 hover:bg-[#121b45] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-p1';
 
 const PageControls = () => {
-    const { state: scrollState, provides: scrollApi } = useScroll();
-    const totalPages = scrollState?.totalPages || 0;
-    const currentPage = scrollState?.currentPage || 1;
+    const { state, provides: scrollApi } = useScroll();
+    const [draft, setDraft] = useState(null);
+    const totalPages = state?.totalPages || 0;
+    const currentPage = state?.currentPage || 1;
 
-    const handlePageChange = (e) => {
-        const page = parseInt(e.target.value, 10);
-        if (page >= 1 && page <= totalPages) {
-            scrollApi?.scrollToPage({ pageNumber: page });
-        }
+    if (!totalPages) return null;
+
+    const goToDraft = () => {
+        const page = parseInt(draft, 10);
+        setDraft(null);
+        if (page) scrollApi?.scrollToPage({ pageNumber: Math.min(totalPages, Math.max(1, page)) });
     };
 
-    if (!totalPages) return <div className="flex items-center justify-center py-4 text-slate-400">Assembling fragments...</div>;
-
     return (
-        <div className="absolute w-full flex justify-center gap-4 items-end pb-4 h-full inset-0 pointer-events-none">
-            <button
-                onClick={() => scrollApi?.scrollToPreviousPage()}
-                disabled={currentPage <= 1}
-                className="p-3 relative z-50 pointer-events-auto !shadow-[inset_0_0_5px_rgba(100,100,255,0.6)] bg-gray-950/70 text-white rounded-xl transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed backdrop-blur-xl"
-            >
-                <ChevronUp strokeWidth={3} size={16} className="text-slate-300" />
+        <div className="absolute inset-x-0 bottom-4 z-20 mx-auto flex w-fit items-center gap-1 rounded-2xl bg-[#090e24] shadow-[inset_0_0_0_1px_rgba(122,146,236,0.3)] p-1">
+            <button type="button" title="Previous page" aria-label="Previous page" onClick={() => scrollApi?.scrollToPreviousPage()} disabled={currentPage <= 1} className={ARROW}>
+                <ChevronUp strokeWidth={2.2} size={17} aria-hidden />
             </button>
-            <div className="flex pointer-events-auto relative z-50 w-fit items-center space-x-2 !shadow-[inset_0_0_5px_rgba(200,200,200,0.2)] bg-gray-950/70 text-white rounded-xl px-4 py-2.5 border border-slate-700/30 backdrop-blur-xl">
-                <input
-                    type="number"
-                    value={currentPage}
-                    min={1}
-                    max={totalPages}
-                    onChange={handlePageChange}
-                    className="w-5 bg-transparent text-center font-semibold text-xs focus:outline-none text-white"
-                />
-                <span className="text-xs font-semibold text-slate-400 pr-2"> / {totalPages}</span>
-            </div>
-            <button
-                onClick={() => scrollApi?.scrollToNextPage()}
-                disabled={currentPage >= totalPages}
-                className="p-3 pointer-events-auto relative z-50 !shadow-[inset_0_0_5px_rgba(100,100,255,0.6)] bg-gray-950/70 text-white rounded-xl transition-all duration-300 disabled:opacity-30 disabled:cursor-not-allowed backdrop-blur-xl"
+            <form
+                className="flex h-10 items-center gap-1.5 px-1 text-sm font-medium tabular-nums text-p5"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    goToDraft();
+                }}
             >
-                <ChevronDown strokeWidth={3} size={16} className="text-slate-300" />
+                <input
+                    inputMode="numeric"
+                    aria-label={`Page number, 1 to ${totalPages}`}
+                    value={draft ?? currentPage}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
+                    onBlur={() => draft !== null && goToDraft()}
+                    style={{ width: `${String(totalPages).length + 1.5}ch` }}
+                    className="h-8 rounded-[7px] bg-transparent text-center tracking-normal text-white text-base focus:bg-[#121b45] md:text-sm focus:outline-none"
+                />
+                / {totalPages}
+            </form>
+            <button type="button" title="Next page" aria-label="Next page" onClick={() => scrollApi?.scrollToNextPage()} disabled={currentPage >= totalPages} className={ARROW}>
+                <ChevronDown strokeWidth={2.2} size={17} aria-hidden />
             </button>
         </div>
     );
 };
 
-export default PageControls
+export default PageControls;

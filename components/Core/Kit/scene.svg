@@ -1,0 +1,35 @@
+<!-- The quiet picture behind every tool: hills and water after sunset, dark enough to read on. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1244 735" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="scene-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000" />
+      <stop offset="0.45" stop-color="#0b0913" />
+      <stop offset="0.8" stop-color="#241320" />
+      <stop offset="1" stop-color="#3d1f20" />
+    </linearGradient>
+    <linearGradient id="scene-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#130c17" />
+      <stop offset="0.3" stop-color="#0a2027" />
+      <stop offset="0.6" stop-color="#051217" />
+      <stop offset="1" stop-color="#000" />
+    </linearGradient>
+  </defs>
+  <rect width="1244" height="470" fill="url(#scene-sky)" />
+  <circle cx="70" cy="74" r="1" fill="#fff" opacity="0.3"/>
+  <circle cx="176" cy="168" r="1.3" fill="#fff" opacity="0.3"/>
+  <circle cx="268" cy="52" r="1.6" fill="#fff" opacity="0.3"/>
+  <circle cx="372" cy="122" r="1" fill="#fff" opacity="0.3"/>
+  <circle cx="486" cy="44" r="1.3" fill="#fff" opacity="0.3"/>
+  <circle cx="604" cy="28" r="1.6" fill="#fff" opacity="0.3"/>
+  <circle cx="742" cy="52" r="1" fill="#fff" opacity="0.3"/>
+  <circle cx="868" cy="110" r="1.3" fill="#fff" opacity="0.3"/>
+  <circle cx="968" cy="42" r="1.6" fill="#fff" opacity="0.3"/>
+  <circle cx="1078" cy="150" r="1" fill="#fff" opacity="0.3"/>
+  <circle cx="1172" cy="66" r="1.3" fill="#fff" opacity="0.3"/>
+  <path d="M0 404 86 360l66 28 104-70 84 58 62-20 118 78 104 24 112-20 96-54 78 26 98-66 64 40 78-36 94 48v80H0z" fill="#1d1120" />
+  <path d="M0 434 104 406l128 26 116-16 150 34 130 8 132-12 104-22 108-26 96 18 176-14v68H0z" fill="#120b16" />
+  <rect y="465" width="1244" height="270" fill="url(#scene-water)" />
+  <path d="M0 516q52-10 104 0t104 0 104 0 104 0 104 0 104 0 104 0 104 0 104 0 104 0 104 0 104 0v219H0z" fill="#08222a" opacity="0.5" />
+  <path d="M0 572q62-12 124 0t124 0 124 0 124 0 124 0 124 0 124 0 124 0 124 0 128 0v163H0z" fill="#04151b" opacity="0.7" />
+  <path d="M0 654q170-34 380-6t420 4 444-22v105H0z" fill="#010407" />
+</svg>

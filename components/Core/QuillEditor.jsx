@@ -1,165 +1,88 @@
 "use client";
-import { useEffect, useRef, useMemo } from "react";
-import ReactQuill, { Quill } from "react-quill-new";
+import { useEffect, useRef } from "react";
+import { Quill } from "react-quill-new";
+import BlotFormatter from "@enzedonline/quill-blot-formatter2";
 import "react-quill-new/dist/quill.snow.css";
-import BlotFormatter from "quill-blot-formatter";
-import ImageResize from "quill-image-resize-module-react";
+import "@enzedonline/quill-blot-formatter2/dist/css/quill-blot-formatter2.css";
 
-// Guard repeated registration
-if (typeof window !== "undefined") {
-  // some Quill builds might have already registered; use try/catch to avoid errors
-  try {
-    // register modules safely only once
-    if (!Quill.imports || !Quill.imports["formats/size"]) {
-      // ensure Size exists before customizing
-      const Size = Quill.import ? Quill.import("formats/size") : null;
-      if (Size) {
-        Size.whitelist = ["extra-small", "small", "medium", "large"];
-        Quill.register(Size, true);
-      }
-    }
+// The families lib/domToPdf can embed. The first one is what plain text uses.
+const FONTS = ["Arial", "Times New Roman", "Courier New", "Calibri"];
+const SIZES = ["8pt", "10pt", "12pt", "14pt", "18pt", "24pt", "36pt", "48pt"];
+const COLOURS = ["#000000", "#5f6675", "#ffffff", "#d92d20", "#e8730c", "#f5c400", "#1f9d55", "#0e9fb0", "#1d5fe0", "#7a3ff0", "#d6249f", "#7a4a21"];
 
-    if (!Quill.imports || !Quill.imports["formats/font"]) {
-      const Font = Quill.import ? Quill.import("formats/font") : null;
-      if (Font) {
-        Font.whitelist = [
-          "arial",
-          "comic-sans",
-          "courier-new",
-          "georgia",
-          "helvetica",
-          "lucida",
-        ];
-        Quill.register(Font, true);
-      }
-    }
+const BUTTON_TITLES = {
+  bold: "Bold",
+  italic: "Italic",
+  underline: "Underline",
+  strike: "Strikethrough",
+  "script: super": "Superscript",
+  "script: sub": "Subscript",
+  blockquote: "Quote",
+  "code-block": "Code",
+  "list: ordered": "Numbered list",
+  "list: bullet": "Bulleted list",
+  "indent: -1": "Less indent",
+  "indent: +1": "More indent",
+  link: "Link",
+  image: "Picture",
+  video: "Video link",
+  clean: "Remove formatting",
+};
+const PICKER_TITLES = { "ql-font": "Font", "ql-size": "Text size", "ql-header": "Heading", "ql-color": "Text colour", "ql-background": "Highlight", "ql-align": "Alignment" };
 
-    // register modules (blotFormatter and imageResize)
-    // wrap each registration so duplicate registration is ignored
-    try {
-      Quill.register("modules/blotFormatter", BlotFormatter);
-    } catch {
-      // ignore duplicate registration
-    }
-    try {
-      Quill.register("modules/imageResize", ImageResize);
-    } catch {
-      // ignore duplicate registration
-    }
-  } catch {
-    // best effort — ignore if imports aren't present yet
-    // don't throw so app doesn't crash
-    // console.warn("Quill registration warning:", err);
-  }
-}
+const TOOLBAR = [
+  [{ font: [false, ...FONTS.slice(1)] }, { size: SIZES.map((size) => (size === "12pt" ? false : size)) }, { header: [1, 2, 3, false] }],
+  ["bold", "italic", "underline", "strike", { color: COLOURS }, { background: [false, ...COLOURS.slice(1)] }],
+  [{ align: [] }, { list: "ordered" }, { list: "bullet" }, { indent: "-1" }, { indent: "+1" }],
+  ["link", "image", "video", "blockquote", "code-block", { script: "super" }, { script: "sub" }],
+  ["clean"],
+];
 
-const Editor = ({ value, onChange, placeholder, classes, radius = "" }) => {
-  const quillRef = useRef(null);
+const Font = Quill.import("attributors/style/font");
+Font.whitelist = FONTS;
+const Size = Quill.import("attributors/style/size");
+Size.whitelist = SIZES;
+Quill.register({ "formats/font": Font, "formats/size": Size, "modules/blotFormatter": BlotFormatter }, true);
 
-  // memoize modules and formats so objects don't change each render
-  const modules = useMemo(
-    () => ({
-      toolbar: [
-        [{ font: [] }, { size: [] }],
-        ["bold", "italic", "underline", "strike"],
-        [
-          {
-            color: [
-              "#000000",
-              "#ff0000",
-              "#00ff00",
-              "#0000ff",
-              "#ffff00",
-              "#ff00ff",
-              "#00ffff",
-              "#ffffff",
-            ],
-          },
-          {
-            background: [
-              "#ffffff",
-              "#ff0000",
-              "#00ff00",
-              "#0000ff",
-              "#ffff00",
-              "#ff00ff",
-              "#00ffff",
-            ],
-          },
-        ],
-        [{ script: "super" }, { script: "sub" }],
-        [{ header: [1, 2, false] }, "blockquote", "code-block"],
-        [{ list: "ordered" }, { list: "bullet" }, { indent: "-1" }, { indent: "+1" }],
-        [{ align: [] }],
-        ["link", "image", "video", "formula"],
-        ["clean"],
-      ],
-      imageResize: {
-        parchment: Quill.import ? Quill.import("parchment") : undefined,
-        modules: ["Resize", "DisplaySize"],
-      },
-      blotFormatter: {},
-    }),
-    []
-  );
+/**
+ * A page to write on, `sheetWidth` CSS pixels wide between its margins. `onReady(quill)` hands over the
+ * editor, and null when it closes. `contents` is what it starts with, from quill.getContents().
+ */
+export default function QuillEditor({ contents, onReady, placeholder, sheetWidth }) {
+  const host = useRef(null);
+  const start = useRef({ contents, onReady, placeholder });
 
-  const formats = useMemo(
-    () => [
-      "header",
-      "font",
-      "size",
-      "bold",
-      "italic",
-      "underline",
-      "strike",
-      "blockquote",
-      "list", // list covers both 'ordered' and 'bullet'
-      "indent",
-      "link",
-      "image",
-      "video",
-      "color",
-      "background",
-      "script",
-      "align",
-    ],
-    []
-  );
-
-  // set a default color once when editor mounts; avoid causing rerenders
   useEffect(() => {
-    const setDefaultColor = () => {
-      try {
-        if (quillRef.current && quillRef.current.getEditor) {
-          const quill = quillRef.current.getEditor();
-          // only format if editor is ready and has a selection
-          // this is non-destructive and won't cause React state changes
-          quill.format("color", "#000000");
-        }
-      } catch {
-        // harmless if editor not ready
-      }
+    const root = host.current;
+    const { contents: first, onReady: ready, placeholder: hint } = start.current;
+    const quill = new Quill(root.appendChild(document.createElement("div")), {
+      theme: "snow",
+      placeholder: hint,
+      modules: {
+        toolbar: TOOLBAR,
+        blotFormatter: { image: { allowAltTitleEdit: false }, tooltip: { containTooltipPosition: true } },
+      },
+    });
+    for (const button of root.querySelectorAll(".ql-toolbar button")) {
+      const title = BUTTON_TITLES[button.getAttribute("aria-label")];
+      if (!title) continue;
+      button.title = title;
+      button.setAttribute("aria-label", title);
+    }
+    for (const [name, title] of Object.entries(PICKER_TITLES)) root.querySelector(`.ql-picker.${name}`).title = title;
+    if (first) quill.setContents(first);
+    ready(quill);
+    quill.focus();
+    return () => {
+      ready(null);
+      // destroy() fails unless its toolbar is in the overlay, and hide() takes it out.
+      const formatter = quill.getModule("blotFormatter");
+      formatter.hide();
+      formatter.overlay.append(formatter.toolbar.element);
+      formatter.destroy();
+      root.replaceChildren();
     };
-    setDefaultColor();
   }, []);
 
-  return (
-    <ReactQuill
-      ref={quillRef}
-      value={value}
-      onChange={onChange}
-      modules={modules}
-      formats={formats}
-      placeholder={placeholder}
-      style={{
-        minHeight: "450px",
-        borderRadius: radius,
-        color: "black",
-        width: "100%",
-      }}
-      className={`text-black bg-white rounded-3xl shadow-lg ${classes || ""}`}
-    />
-  );
-};
-
-export default Editor;
+  return <div ref={host} className="page-editor" style={{ "--sheet-width": `${sheetWidth}px` }} />;
+}

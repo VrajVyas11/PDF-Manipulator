@@ -1,35 +1,19 @@
-import React from 'react'
+import { Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
- const Checkbox = ({ label, checked, onChange }) => {
-    return (
-        <label className="flex items-center gap-3 cursor-pointer select-none text-slate-300">
-            <span
-                className={`relative flex h-5 w-5 items-center justify-center rounded-[7px]
-          transition-all duration-300 backdrop-blur-xl
-          ${checked ? 'bg-blue-900/50 border border-blue-500/30 shadow-lg shadow-blue-500/20' : 'bg-slate-800/50 border border-slate-700/30'}`}
-            >
-                <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => onChange(e.target.checked)}
-                    className="absolute inset-0 m-0 h-full w-full opacity-0 cursor-pointer"
-                    aria-checked={checked}
-                />
-                <svg
-                    viewBox="0 0 24 24"
-                    className={`h-3 w-3 transition-opacity duration-300 ${checked ? 'opacity-100 text-blue-200' : 'opacity-0'}`}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                >
-                    <polyline points="20 6 9 17 4 12" />
-                </svg>
-            </span>
-            <span className="select-none text-xs tracking-tight">{label}</span>
-        </label>
-    );
-};
+const Checkbox = ({ label, checked, onChange }) => (
+    <label className="flex min-h-10 cursor-pointer select-none items-center gap-2.5 text-[13px] text-p5">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+        <span
+            className={cn(
+                'flex size-5 shrink-0 items-center justify-center rounded-[7px] border transition-colors duration-200 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-p1',
+                checked ? 'border-p1/70 bg-p1/15 text-p1' : 'border-[#7a92ec]/50 bg-[#04060f]',
+            )}
+        >
+            {checked && <Check size={13} strokeWidth={3.5} aria-hidden />}
+        </span>
+        {label}
+    </label>
+);
 
-export default Checkbox
+export default Checkbox;

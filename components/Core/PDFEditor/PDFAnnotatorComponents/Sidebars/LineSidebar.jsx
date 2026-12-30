@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import LineEndingSelect from '../ui/Selectors/LineEndingSelect';
 import StrokeStyleSelect from '../ui/Selectors/StrokeStyleSelect';
 import Slider from '../ui/Slider';
-import ColorSwatch from '../ui/ColorSwatch';
+import ColorSwatches from '../ui/ColorSwatches';
+import Section from '../ui/Section';
 import { useAnnotationCapability } from '@embedpdf/plugin-annotation/react';
 import { PdfAnnotationBorderStyle, PdfAnnotationLineEnding } from '@embedpdf/models';
-import useDebounce from '../hooks/useDebounce';
+import useApplySoon from '../hooks/useApplySoon';
 
 const LineSidebar = ({
     selected,
@@ -35,7 +36,7 @@ const LineSidebar = ({
         : {
             id: defaults?.strokeStyle ?? PdfAnnotationBorderStyle.SOLID,
             dash: defaults?.strokeDashArray,
-        }), [anno.strokeDashArray, anno.strokeStyle, defaults?.strokeDashArray, defaults?.strokeStyle, editing]);
+        }), [anno?.strokeDashArray, anno?.strokeStyle, defaults?.strokeDashArray, defaults?.strokeStyle, editing]);
 
     const [fill, setFill] = useState(baseFill);
     const [stroke, setStroke] = useState(baseStroke);
@@ -60,12 +61,17 @@ const LineSidebar = ({
         } else if (activeTool) {
             annotation.setToolDefaults(activeTool.id, patch);
         }
-    }, [activeTool, anno.id, anno.pageIndex, annotation, editing])
+    }, [activeTool, anno?.id, anno?.pageIndex, annotation, editing])
 
-    const debOpacity = useDebounce(opacity, 300);
-    const debWidth = useDebounce(strokeW, 300);
-    useEffect(() => applyPatch({ opacity: debOpacity }), [applyPatch, debOpacity]);
-    useEffect(() => applyPatch({ strokeWidth: debWidth }), [applyPatch, debWidth]);
+    const applySoon = useApplySoon(applyPatch);
+    const changeOpacity = (value) => {
+        setOpac(value);
+        applySoon({ opacity: value });
+    };
+    const changeWidth = (value) => {
+        setWidth(value);
+        applySoon({ strokeWidth: value });
+    };
 
     const changeFill = (c) => {
         setFill(c);
@@ -95,61 +101,45 @@ const LineSidebar = ({
     return (
         <>
             {/* stroke color */}
-            <section className="mb-8">
-                <label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Edge Hue</label>
-                <div className="grid grid-cols-6 gap-2">
-                    {colorPresets.map((c) => (
-                        <ColorSwatch key={c} color={c} active={c === stroke} onSelect={changeStroke} />
-                    ))}
-                </div>
-            </section>
+            <Section title="Line colour">
+                <ColorSwatches colors={colorPresets} value={stroke} onChange={changeStroke} />
+            </Section>
 
             {/* opacity */}
-            <section className="mb-8">
-                <label className="mb-2 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Density</label>
-                <Slider value={opacity} min={0.1} max={1} step={0.05} onChange={setOpac} />
-                <span className="text-xs text-slate-400">{Math.round(opacity * 100)}%</span>
-            </section>
+            <Section title="Opacity" value={`${Math.round(opacity * 100)}%`}>
+                <Slider label="Opacity" value={opacity} min={0.1} max={1} step={0.05} onChange={changeOpacity} />
+            </Section>
 
             {/* stroke style */}
-            <section className="mb-8">
-                <label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Edge Pulse</label>
+            <Section title="Line style">
                 <StrokeStyleSelect value={style} onChange={changeStyle} />
-            </section>
+            </Section>
 
             {/* stroke width */}
-            <section className="mb-8">
-                <label className="mb-2 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Edge Mass</label>
-                <Slider value={strokeW} min={1} max={10} step={1} onChange={setWidth} />
-                <span className="text-xs text-slate-400">{strokeW}px</span>
-            </section>
+            <Section title="Line width" value={`${strokeW} px`}>
+                <Slider label="Line width" value={strokeW} min={1} max={10} step={1} onChange={changeWidth} />
+            </Section>
 
             {/* line endings in a grid */}
-            <section className="mb-8">
-                <label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Termini</label>
-                <div className="grid grid-cols-2 gap-6">
+            <Section title="Line ends">
+                <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <div className="text-xs text-slate-400/70 mb-2 font-bold">Origin</div>
+                        <p className="mb-2 text-[13px] text-p5/70">Start</p>
                         <LineEndingSelect value={startEnding} onChange={changeStartEnding} position="start" />
                     </div>
                     <div>
-                        <div className="text-xs text-slate-400/70 mb-2 font-bold">Terminus</div>
+                        <p className="mb-2 text-[13px] text-p5/70">End</p>
                         <LineEndingSelect value={endEnding} onChange={changeEndEnding} position="end" />
                     </div>
                 </div>
-            </section>
+            </Section>
 
             {/* fill color */}
-            <section className="mb-8">
-                <label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Core Hue</label>
-                <div className="grid grid-cols-6 gap-2">
-                    {colorPresets.map((c) => (
-                        <ColorSwatch key={c} color={c} active={c === fill} onSelect={changeFill} />
-                    ))}
-                </div>
-            </section>
+            <Section title="Fill colour">
+                <ColorSwatches colors={colorPresets} value={fill} onChange={changeFill} />
+            </Section>
         </>
     );
 };
 
-export default LineSidebar
+export default LineSidebar;

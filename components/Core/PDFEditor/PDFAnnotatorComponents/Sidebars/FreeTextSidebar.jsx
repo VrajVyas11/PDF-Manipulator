@@ -1,4 +1,3 @@
-// FreeTextSidebar Component (converted to React)
 import {
 	PdfStandardFont,
 	standardFontFamily,
@@ -14,20 +13,32 @@ import {
 	AlignLeft,
 	AlignCenter,
 	AlignRight,
-	AlignJustify,
 	AlignVerticalJustifyCenter,
 	AlignVerticalJustifyStart,
 	AlignVerticalJustifyEnd,
-
 } from 'lucide-react';
 
 import { useAnnotationCapability } from "@embedpdf/plugin-annotation/react";
-import ColorSwatch from "../ui/ColorSwatch";
+import ColorSwatches from '../ui/ColorSwatches';
+import Section from '../ui/Section';
 import { useCallback, useEffect, useState } from 'react';
-import useDebounce from '../hooks/useDebounce';
+import useApplySoon from '../hooks/useApplySoon';
 import FontFamilySelect from '../ui/Selectors/FontFamilySelect';
 import FontSizeInputSelect from '../ui/Selectors/FontSizeInputSelect';
 import Slider from '../ui/Slider';
+import Button from '../ui/Button';
+
+const TEXT_ALIGNMENTS = [
+	{ value: PdfTextAlignment.Left, icon: AlignLeft, label: 'Align left' },
+	{ value: PdfTextAlignment.Center, icon: AlignCenter, label: 'Align centre' },
+	{ value: PdfTextAlignment.Right, icon: AlignRight, label: 'Align right' },
+];
+const VERTICAL_ALIGNMENTS = [
+	{ value: PdfVerticalAlignment.Top, icon: AlignVerticalJustifyStart, label: 'Top' },
+	{ value: PdfVerticalAlignment.Middle, icon: AlignVerticalJustifyCenter, label: 'Middle' },
+	{ value: PdfVerticalAlignment.Bottom, icon: AlignVerticalJustifyEnd, label: 'Bottom' },
+];
+
 const FreeTextSidebar = ({
 	selected,
 	activeTool,
@@ -87,12 +98,13 @@ const FreeTextSidebar = ({
 		} else if (activeTool) {
 			annotation.setToolDefaults(activeTool.id, patch);
 		}
-	}, [activeTool, anno.id, anno.pageIndex, annotation, editing])
+	}, [activeTool, anno?.id, anno?.pageIndex, annotation, editing])
 
-	const debOpacity = useDebounce(opacity, 300);
-	const debBackgroundColor = useDebounce(backgroundColor, 300);
-	useEffect(() => applyPatch({ opacity: debOpacity }), [applyPatch, debOpacity]);
-	useEffect(() => applyPatch({ backgroundColor: debBackgroundColor }), [applyPatch, debBackgroundColor]);
+	const applySoon = useApplySoon(applyPatch);
+	const changeOpacity = (value) => {
+		setOpacity(value);
+		applySoon({ opacity: value });
+	};
 
 	const changeFontColor = (c) => {
 		setFontColor(c);
@@ -162,148 +174,66 @@ const FreeTextSidebar = ({
 	return (
 		<>
 			{/* font family + style */}
-			<section className="mb-8">
-				<label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Glyph Forge</label>
+			<Section title="Font">
 
 				{/* Family + size */}
-				<div className="mb-5 flex gap-3">
+				<div className="mb-3 flex gap-2">
 					<FontFamilySelect value={fontFamily} onChange={onFamilyChange} />
-					<div className="w-40">
+					<div className="w-20 shrink-0">
 						<FontSizeInputSelect value={fontSize} onChange={changeFontSize} />
 					</div>
 				</div>
 
-				{/* Bold / Italic toggles */}
-				<div className="flex gap-3">
-					<button
-						type="button"
-						title="Forge Bold"
-						disabled={
-							!standardFontIsBold(makeStandardFont(fontFamily, { bold: true, italic: false }))
-						}
+				<div className="flex gap-2">
+					<Button
+						icon={Bold}
+						label="Bold"
+						active={bold}
+						disabled={!standardFontIsBold(makeStandardFont(fontFamily, { bold: true, italic: false }))}
 						onClick={toggleBold}
-						className={`h-11 w-11 flex items-center justify-center rounded-xl border border-slate-700/30 px-2 py-2 text-sm font-bold backdrop-blur-xl shadow-lg transition-all duration-300 ${bold ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} disabled:opacity-40 hover:scale-105`}
-					>
-						<Bold size={18} />
-					</button>
-
-					<button
-						type="button"
-						title="Forge Italic"
-						disabled={
-							!standardFontIsItalic(makeStandardFont(fontFamily, { bold: false, italic: true }))
-						}
+					/>
+					<Button
+						icon={Italic}
+						label="Italic"
+						active={italic}
+						disabled={!standardFontIsItalic(makeStandardFont(fontFamily, { bold: false, italic: true }))}
 						onClick={toggleItalic}
-						className={`h-11 w-11 flex items-center justify-center rounded-xl border border-slate-700/30 px-2 py-2 text-sm italic backdrop-blur-xl shadow-lg transition-all duration-300 ${italic ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} disabled:opacity-40 hover:scale-105`}
-					>
-						<Italic size={18} />
-					</button>
+					/>
 				</div>
-			</section>
+			</Section>
 
-			{/* text alignment */}
-			<section className="mb-8">
-				<label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Flow Align</label>
-				<div className="flex gap-3">
-					<button
-						type="button"
-						title="Left Drift"
-						onClick={() => changeTextAlign(PdfTextAlignment.Left)}
-						className={`h-11 w-11 rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${textAlign === PdfTextAlignment.Left ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignLeft size={18} />
-					</button>
-					<button
-						type="button"
-						title="Core Balance"
-						onClick={() => changeTextAlign(PdfTextAlignment.Center)}
-						className={`h-11 w-11 rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${textAlign === PdfTextAlignment.Center ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignCenter size={18} />
-					</button>
-					<button
-						type="button"
-						title="Right Drift"
-						onClick={() => changeTextAlign(PdfTextAlignment.Right)}
-						className={`h-11 w-11 rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${textAlign === PdfTextAlignment.Right ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignRight size={18} />
-					</button>
-					<button
-						type="button"
-						title="Full Span"
-						onClick={() => changeTextAlign(PdfTextAlignment.Justify)}
-						className={`h-11 w-11 rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${textAlign === PdfTextAlignment.Justify ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignJustify size={18} />
-					</button>
+			<Section title="Alignment">
+				<div className="flex gap-2">
+					{TEXT_ALIGNMENTS.map(({ value, icon, label }) => (
+						<Button key={value} icon={icon} label={label} active={textAlign === value} onClick={() => changeTextAlign(value)} />
+					))}
 				</div>
-			</section>
+			</Section>
 
-			{/* vertical alignment */}
-			<section className="mb-8">
-				<label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Depth Align</label>
-				<div className="flex gap-3">
-					<button
-						type="button"
-						title="Apex"
-						onClick={() => changeVerticalAlign(PdfVerticalAlignment.Top)}
-						className={`h-11 flex items-center justify-center w-11 rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${verticalAlign === PdfVerticalAlignment.Top ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignVerticalJustifyStart size={18} />
-					</button>
-					<button
-						type="button"
-						title="Nexus"
-						onClick={() => changeVerticalAlign(PdfVerticalAlignment.Middle)}
-						className={`h-11 w-11 flex items-center justify-center rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${verticalAlign === PdfVerticalAlignment.Middle ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignVerticalJustifyCenter size={18} />
-					</button>
-					<button
-						type="button"
-						title="Abyss"
-						onClick={() => changeVerticalAlign(PdfVerticalAlignment.Bottom)}
-						className={`h-11 w-11 flex items-center justify-center rounded-xl border border-slate-700/30 px-2 py-2 text-sm backdrop-blur-xl shadow-lg transition-all duration-300 ${verticalAlign === PdfVerticalAlignment.Bottom ? 'bg-blue-900/40 text-blue-200 shadow-blue-500/20' : 'bg-slate-800/50 text-slate-300'} hover:scale-105`}
-					>
-						<AlignVerticalJustifyEnd size={18} />
-					</button>
+			<Section title="Vertical position">
+				<div className="flex gap-2">
+					{VERTICAL_ALIGNMENTS.map(({ value, icon, label }) => (
+						<Button key={value} icon={icon} label={label} active={verticalAlign === value} onClick={() => changeVerticalAlign(value)} />
+					))}
 				</div>
-			</section>
+			</Section>
 
 			{/* font colour */}
-			<section className="mb-8">
-				<label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Ether Hue</label>
-				<div className="grid grid-cols-6 gap-2">
-					{colorPresets.map((c) => (
-						<ColorSwatch key={c} color={c} active={c === fontColor} onSelect={changeFontColor} />
-					))}
-				</div>
-			</section>
+			<Section title="Text colour">
+				<ColorSwatches colors={colorPresets} value={fontColor} onChange={changeFontColor} />
+			</Section>
 
 			{/* background colour */}
-			<section className="mb-8">
-				<label className="mb-4 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Void Veil</label>
-				<div className="grid grid-cols-6 gap-2">
-					{colorPresets.map((c) => (
-						<ColorSwatch
-							key={c}
-							color={c}
-							active={c === backgroundColor}
-							onSelect={changeBackgroundColor}
-						/>
-					))}
-				</div>
-			</section>
+			<Section title="Background">
+				<ColorSwatches colors={colorPresets} value={backgroundColor} onChange={changeBackgroundColor} />
+			</Section>
 
 			{/* opacity */}
-			<section className="mb-8">
-				<label className="mb-2 block text-sm font-extrabold text-white border-b border-blue-500/20 pb-2 tracking-wide">Density</label>
-				<Slider value={opacity} min={0.1} max={1} step={0.05} onChange={setOpacity} />
-				<span className="text-xs text-slate-400">{Math.round(opacity * 100)}%</span>
-			</section>
+			<Section title="Opacity" value={`${Math.round(opacity * 100)}%`}>
+				<Slider label="Opacity" value={opacity} min={0.1} max={1} step={0.05} onChange={changeOpacity} />
+			</Section>
 		</>
 	);
 };
 
-export default FreeTextSidebar
+export default FreeTextSidebar;
